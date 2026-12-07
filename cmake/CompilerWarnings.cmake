@@ -12,7 +12,10 @@ target_compile_options(daw_warnings INTERFACE
     # Implicit float-to-double conversions cost time in audio code and are rarely intended.
     -Wdouble-promotion
     # Reports calls that may allocate or block inside functions marked [[clang::nonblocking]].
-    -Wfunction-effects)
+    -Wfunction-effects
+    # Reports a definition marked [[clang::nonblocking]] without noexcept. Apple Clang turns it on
+    # with -Wall, Homebrew LLVM doesn't.
+    -Wperf-constraint-implies-noexcept)
 
 # Reports an override that drops [[clang::nonblocking]] from the function it overrides. Homebrew
 # LLVM (rtsan preset) knows this warning; Apple Clang 21 doesn't yet.

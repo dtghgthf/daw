@@ -70,7 +70,9 @@ Objects the audio thread stops using are handed to another thread, which frees t
 - Compile time: functions that run on the audio thread are marked `[[clang::nonblocking]]`. With
   `-Wfunction-effects`, an error in our builds, the compiler reports calls inside them that may
   allocate, lock or block, as far as it can see the called code. Marked functions are also
-  `noexcept`, and a definition outside the class repeats the mark; the compiler requires both:
+  `noexcept`. The compiler reports a definition without it, but not a declaration alone, such as a
+  pure virtual function. A definition outside the class repeats the mark, which the compiler
+  requires:
   `void process(int numSamples) noexcept [[clang::nonblocking]];`
 - The compiler accepts a call only if the called function is marked too or if it can see and check
   its definition. JUCE marks none of its functions and defines most of its audio functions in
