@@ -13,3 +13,11 @@ target_compile_options(daw_warnings INTERFACE
     -Wdouble-promotion
     # Reports calls that may allocate or block inside functions marked [[clang::nonblocking]].
     -Wfunction-effects)
+
+# Reports an override that drops [[clang::nonblocking]] from the function it overrides. Homebrew
+# LLVM (rtsan preset) knows this warning; Apple Clang 21 doesn't yet.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-Wfunction-effect-redeclarations DAW_HAS_FUNCTION_EFFECT_REDECLARATIONS)
+if(DAW_HAS_FUNCTION_EFFECT_REDECLARATIONS)
+    target_compile_options(daw_warnings INTERFACE -Wfunction-effect-redeclarations)
+endif()

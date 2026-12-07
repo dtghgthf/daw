@@ -69,7 +69,31 @@ Objects the audio thread stops using are handed to another thread, which frees t
 
 - Compile time: functions that run on the audio thread are marked `[[clang::nonblocking]]`. With
   `-Wfunction-effects`, an error in our builds, the compiler reports calls inside them that may
-  allocate, lock or block, as far as it can see the called code.
+  allocate, lock or block, as far as it can see the called code. Marked functions are also
+  `noexcept`, and a definition outside the class repeats the mark; the compiler requires both:
+  `void process(int numSamples) noexcept [[clang::nonblocking]];`
+- The compiler accepts a call only if the called function is marked too or if it can see and check
+  its definition. JUCE marks none of its functions and defines most of its audio functions in
+  `.cpp` files, so even `AudioBuffer::clear` is reported, and in debug builds every `jassert`.
+  Audio thread code in the engine therefore doesn't call JUCE. It uses plain pointers to the
+  samples and its own sample loops.
+- A call the compiler can't check, but that is known to be real-time safe, goes into a small
+  boundary function. The function is marked `[[clang::nonblocking]]`, switches the warning off for
+  that call only and says in a comment why the call is safe. RealtimeSanitizer still checks it at
+  run time.
+
+  ```cpp
+  void boundaryFunction() [[clang::nonblocking]] {
+  #pragma clang diagnostic push
+  #pragma clang diagnostic ignored "-Wfunction-effects" // Reason why the call is safe.
+      callTheCompilerCannotCheck();
+  #pragma clang diagnostic pop
+  }
+  ```
+
+- An override of a `[[clang::nonblocking]]` virtual function is marked as well. Only Homebrew LLVM
+  reports a missing mark (`-Wfunction-effect-redeclarations`), so the `rtsan` preset catches it and
+  Apple Clang builds don't.
 - Run time: the `rtsan` preset builds with RealtimeSanitizer. It stops the program at the first
   allocation, lock or blocking system call inside a `[[clang::nonblocking]]` function. This
   includes code the compiler can't see, such as JUCE internals, the operating system and plugins.
