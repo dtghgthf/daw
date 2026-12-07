@@ -40,7 +40,8 @@ clang-tidy enforces these rules.
 - Dependencies point one way: app to engine. The engine knows nothing about the user interface.
 - Choose names that explain rather than comments that have to.
 - No hard-coded values that a user might want to change, such as colours, sizes, shortcuts or
-  default settings. They come from config files (architecture.md, section Customisation).
+  default settings, and no user-visible text in code. They come from config and language files
+  (architecture.md, section Customisation).
 
 ## Language
 

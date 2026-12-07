@@ -79,7 +79,8 @@ A task is done when:
 - [ ] the debug build has no warnings and all tests pass (the Stop hook checks this)
 - [ ] after a change to the engine, the `release`, `asan`, `tsan` and `rtsan` workflows pass
 - [ ] code on the audio thread follows the real-time rules and is marked `[[clang::nonblocking]]`
-- [ ] no hard-coded values that belong in a config file
+- [ ] no hard-coded values or user-visible text that belong in a config or language file
+- [ ] visible text and design follow the style guide
 - [ ] no planned feature is blocked (list in architecture.md)
 - [ ] the module directory in architecture.md and the other documents are up to date
 

@@ -11,7 +11,8 @@ design. Every user can adapt the application to their own way of working.
 Customisation: anything a user may reasonably want to change comes from JSON config
 files, never from hard-coded values. Each area has its own files; the user selects one
 file per area and can swap and share them. Built-in defaults are shipped config files
-too. Details: docs/architecture.md.
+too. User-visible text comes from language files, English first. Details:
+docs/architecture.md.
 
 Understandable code: the codebase must stay easy to read and change. Customisation comes
 from data in config files, not from extra abstraction layers. Details: docs/code-style.md.
@@ -38,13 +39,14 @@ Working with the project owner:
 - The owner decides. For every decision not fixed in this repository, propose 2-3
   options with pros and cons and wait for the owner's choice.
 - Explain every decision and new concept so the owner can follow and judge it.
-- Talk to the owner in German. Code, comments and docs are in English.
+- Code, comments and docs are in English. Talk to the owner in German, in this style:
+  @docs/chat-style.md
 - Priorities: correctness, real-time safety and performance of the engine, then
   readability, then everything else.
 - No unnecessary abstractions, no placeholders or TODOs, no unrequested features or
   files, no comments that restate the code; keep changes small and reviewable.
 - Small self-contained commits with clear messages. Never commit without approval.
-- No work on UI, user-facing text or documentation content before the style guide exists.
+- Everything a user or reader sees follows docs/style-guide.md.
 
 ## Documents
 
@@ -52,3 +54,5 @@ Working with the project owner:
 - docs/realtime-rules.md: before writing or reviewing anything that runs on the audio thread
 - docs/code-style.md: before writing C++ or CMake
 - docs/workflow.md: for building, testing, sanitizers, hooks, reference audio and git
+- docs/style-guide.md: before writing UI text, language files, docs, comments or commit
+  messages, and before any design work

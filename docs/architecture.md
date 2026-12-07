@@ -38,6 +38,9 @@ them gets blocked. How they are implemented is decided when they are built.
   be added on top of this later without changing it.
 - The defaults that ship with the application are config files as well. The code holds no second
   copy of these values.
+- User-visible text comes from language files, one JSON file per language, in their own config
+  area. English is the source language and ships first; German follows. A new language is a new
+  file and needs no code change.
 - Every config file carries a version number. Older versions are migrated when loaded, newer
   versions are rejected with a message.
 - Config files are never loaded or validated on the audio thread. Values that affect the engine
