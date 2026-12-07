@@ -57,3 +57,5 @@ Working with the project owner:
 - docs/workflow.md: for building, testing, sanitizers, hooks, reference audio and git
 - docs/style-guide.md: before writing UI text, language files, docs, comments or commit
   messages, and before any design work
+- docs/roadmap.md: at the start of a step, and whenever a step ends or an open point is found
+  or solved

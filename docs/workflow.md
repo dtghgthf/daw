@@ -90,6 +90,8 @@ A task is done when:
 - [ ] visible text and design follow the style guide
 - [ ] no planned feature is blocked (list in architecture.md)
 - [ ] the module directory in architecture.md and the other documents are up to date
+- [ ] roadmap.md no longer lists the finished step and solved points, and lists every open point
+  found during the step
 
 The review agent in `.claude/agents/quality-review.md` checks a step against this list. Claude
 runs it at the end of every step, before asking the owner to approve a commit, and passes it the
