@@ -8,10 +8,11 @@ the git history.
 
 1. Application with a real audio device: a hardware input is routed live to a hardware output, so
    that the engine runs under real conditions. The details are decided at the start of the step.
-   The step settles the open points due with the application. One question for it concerns JUCE's
-   ready-made device selector (`AudioDeviceSelectorComponent`): most of its text goes through
-   JUCE's `TRANS()`, which a mapping from our language files can reach. A few strings can't be
-   translated, and several don't follow the style guide.
+   The step settles the open points due with the application; the points under "Tests and
+   tooling" are not part of it. One question for it concerns JUCE's ready-made device selector
+   (`AudioDeviceSelectorComponent`): most of its text goes through JUCE's `TRANS()`, which a
+   mapping from our language files can reach. A few strings can't be translated, and several
+   don't follow the style guide.
 
 The goals in CLAUDE.md get a place in this list once the owner sets their order.
 
@@ -32,8 +33,6 @@ Each point says when it has to be solved at the latest, where that is known.
   the graph, and the audio callback has to stop before the renderer is deleted. With the
   application.
 - Channel counts and the block size have no upper bound. With the application.
-- `Graph` is implicitly copyable, and a copy shares the nodes and the renderer pointer. Before
-  `Graph` is used outside the tests.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are raised to the smallest valid value.
   Before audio settings come from config files.

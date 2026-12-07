@@ -41,6 +41,13 @@ public:
     // graphRenderer receives the render plans and must outlive the graph.
     Graph(const GraphSettings& settings, GraphRenderer& graphRenderer);
 
+    // A copy would share the nodes and the renderer with the original.
+    Graph(const Graph&) = delete;
+    Graph& operator=(const Graph&) = delete;
+    Graph(Graph&&) = delete;
+    Graph& operator=(Graph&&) = delete;
+    ~Graph() = default;
+
     [[nodiscard]] NodeId hardwareInputNode() const;
     [[nodiscard]] NodeId hardwareOutputNode() const;
 

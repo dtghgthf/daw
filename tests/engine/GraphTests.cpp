@@ -12,6 +12,7 @@
 
 #include <array>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 namespace daw::test {
@@ -31,6 +32,9 @@ juce::AudioBuffer<float> firstInputOnFirstOutput(const juce::AudioBuffer<float>&
 }
 
 } // namespace
+
+// A copy would share the nodes and the renderer with the original.
+static_assert(!std::is_copy_constructible_v<Graph> && !std::is_copy_assignable_v<Graph>);
 
 TEST_CASE("Connecting checks nodes and channels", "[engine][graph]") {
     GraphRenderer renderer;
