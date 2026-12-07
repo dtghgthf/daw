@@ -7,6 +7,7 @@
 #include "engine/ProcessingOrder.h"
 #include "engine/RenderPlan.h"
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -14,13 +15,13 @@
 namespace daw {
 
 Graph::Graph(const GraphSettings& settings, GraphRenderer& graphRenderer)
-    : renderer(&graphRenderer), maxBlockSize(settings.maxBlockSize) {
+    : renderer(&graphRenderer), maxBlockSize(std::max(1, settings.maxBlockSize)) {
     edited.hardwareInput = NodeId{nextId++};
     edited.hardwareOutput = NodeId{nextId++};
     edited.nodes[edited.hardwareInput] = {
-        .numInputs = 0, .numOutputs = settings.hardwareInputs, .processor = nullptr};
+        .numInputs = 0, .numOutputs = std::max(0, settings.hardwareInputs), .processor = nullptr};
     edited.nodes[edited.hardwareOutput] = {
-        .numInputs = settings.hardwareOutputs, .numOutputs = 0, .processor = nullptr};
+        .numInputs = std::max(0, settings.hardwareOutputs), .numOutputs = 0, .processor = nullptr};
     committed = edited;
 }
 

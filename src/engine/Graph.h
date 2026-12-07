@@ -12,11 +12,13 @@ namespace daw {
 class GraphRenderer;
 class Node;
 
+// The graph raises values below the smallest valid one to it: channel counts to 0 and
+// maxBlockSize to 1.
 struct GraphSettings {
     int hardwareInputs = 0;
     int hardwareOutputs = 0;
-    // The longest block the render plans prepare buffers for; at least 1.
-    int maxBlockSize = 0;
+    // The longest block the render plans prepare buffers for.
+    int maxBlockSize = 1;
 };
 
 enum class GraphResult {

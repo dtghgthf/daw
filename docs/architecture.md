@@ -39,6 +39,9 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   invalid, all edits since the last commit are discarded and the last valid graph keeps playing.
 - Errors are returned as codes (`GraphResult`), never as text. The application turns them into
   text from the language files.
+- Channel counts and the maximum block size come from the audio device and from plugins. Values
+  below the smallest valid one are raised to it (0 channels, a block size of 1), so that a faulty
+  value can't stop the audio thread.
 - A routing change takes effect at a block boundary without a ramp, so it can click. Ramps follow
   as a separate step before the first live use: a connection gets a level that fades to zero
   before the connection is removed.

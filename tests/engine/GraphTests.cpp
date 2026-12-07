@@ -12,6 +12,7 @@
 
 #include <array>
 #include <memory>
+#include <utility>
 
 namespace daw::test {
 
@@ -53,6 +54,25 @@ TEST_CASE("Connecting checks nodes and channels", "[engine][graph]") {
           GraphResult::ok);
     CHECK(graph.connect({.node = in, .channel = 0}, {.node = out, .channel = 0}) ==
           GraphResult::alreadyConnected);
+}
+
+TEST_CASE("Negative channel counts are raised to 0", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = -2, .hardwareOutputs = -1, .maxBlockSize = 64}, renderer);
+    auto node = std::make_unique<GainNode>(-1, 1.0f);
+    CHECK(node->numInputChannels() == 0);
+    CHECK(node->numOutputChannels() == 0);
+    (void)graph.addNode(std::move(node));
+
+    CHECK(graph.connect({.node = graph.hardwareInputNode(), .channel = 0},
+                        {.node = graph.hardwareOutputNode(), .channel = 0}) ==
+          GraphResult::channelOutOfRange);
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    // The device output has no hardware output channel, so it is cleared.
+    juce::AudioBuffer<float> silence(1, numSamples);
+    silence.clear();
+    checkAudio(silence, renderInBlocks(renderer, makeTestSignal(1, numSamples), 1, blockSizes));
 }
 
 TEST_CASE("Disconnecting needs an existing connection", "[engine][graph]") {

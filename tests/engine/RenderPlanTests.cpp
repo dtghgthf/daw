@@ -64,6 +64,18 @@ TEST_CASE("Connections into one input are summed", "[engine][render]") {
     checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
 }
 
+TEST_CASE("A maximum block size below 1 is raised to 1", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 0}, renderer);
+    requireConnection(graph, {.node = graph.hardwareInputNode(), .channel = 0},
+                      {.node = graph.hardwareOutputNode(), .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(1, numSamples);
+
+    checkAudio(input, renderInBlocks(renderer, input, 1, blockSizes));
+}
+
 TEST_CASE("An input without a connection is silent", "[engine][render]") {
     GraphRenderer renderer;
     Graph graph(stereo, renderer);

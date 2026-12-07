@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <span>
 
 namespace daw {
@@ -9,8 +10,9 @@ namespace daw {
 // A node of the audio graph that processes audio, such as a track, a plugin or a bus.
 class Node {
 public:
+    // Negative channel counts are raised to 0.
     Node(int inputChannels, int outputChannels)
-        : numInputs(inputChannels), numOutputs(outputChannels) {}
+        : numInputs(std::max(0, inputChannels)), numOutputs(std::max(0, outputChannels)) {}
     virtual ~Node() = default;
 
     Node(const Node&) = delete;
