@@ -14,6 +14,11 @@ docs/style-guide.md.
 - No constructed contrasts ("nicht nur ..., sondern auch", "mehr als ein X, es ist ein Y") and no
   reflexive groups of three.
 - Known tics of the model: "zuverlässig" only where it means something checkable; no unasked
-  explanations of why something matters.
-- Bold sparingly, no emoji, headings only in long answers.
+  explanations of why something matters; no staged reveal before the point ("Die eigentliche
+  Frage ist:", "Der Haken?"); no fragments as a habit; no chains of commas in place of the
+  Gedankenstrich; no piled-up hedges ("kann", "unter Umständen", "je nach Kontext").
+- Also avoid: "Darüber hinaus", "Vor diesem Hintergrund", "Im Kern", "maßgeblich", "essenziell".
+- A sentence that breaks a rule is rewritten, not fixed by swapping one word.
+- Bold sparingly, no bold lead-in with a colon on list items, no emoji, headings only in long
+  answers.
 - Say what was checked and what wasn't. No claims beyond that.
