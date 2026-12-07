@@ -103,7 +103,7 @@ clang-tidy check) are the exception: Claude fixes them at once and tells the own
 ## Git
 
 - Commit messages: `area: imperative summary`, for example `build: add sanitizer presets`.
-  Current areas: `repo`, `deps`, `build`, `tooling`, `engine`, `tests`, `docs`.
+  Current areas: `repo`, `deps`, `build`, `tooling`, `engine`, `app`, `config`, `tests`, `docs`.
 - Every commit builds and passes the tests on its own.
 
 ### Updating a dependency

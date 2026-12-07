@@ -1,0 +1,38 @@
+{
+    "version": 1,
+    "texts": {
+        "config.cannotRead": "{file} can't be read. Check that the file exists and that it can be opened.",
+        "config.invalidJson": "{file} isn't valid JSON ({detail}).",
+        "config.notAnObject": "{file} doesn't contain a JSON object.",
+        "config.invalidVersion": "{file} has no valid version number.",
+        "config.newerVersion": "{file} has version {detail}, which is newer than this application can read.",
+        "config.invalidValue": "{file} has an invalid value at {detail}.",
+        "message.close": "Close"
+    },
+    "juce": {
+        "(no audio input channels found)": "(no audio input channels found)",
+        "(no audio output channels found)": "(no audio output channels found)",
+        "Active MIDI inputs:": "Active MIDI inputs:",
+        "Active input channels:": "Active input channels:",
+        "Active output channels:": "Active output channels:",
+        "Audio buffer size:": "Audio buffer size:",
+        "Audio device type:": "Audio device type:",
+        "Bluetooth MIDI": "Bluetooth MIDI",
+        "Control Panel": "Control panel",
+        "Device:": "Device:",
+        "Error when trying to open audio device!": "The audio device can't be opened",
+        "Input:": "Input:",
+        "MIDI Output:": "MIDI output:",
+        "No MIDI inputs available": "No MIDI inputs available",
+        "Opens the device's own control panel": "Opens the device's own control panel",
+        "Output:": "Output:",
+        "Plays a test tone": "Plays a test tone",
+        "Reset Device": "Reset device",
+        "Resets the audio interface - sometimes needed after changing a device's properties in its custom control panel": "Resets the audio interface. This can be needed after changing its settings in its own control panel.",
+        "Sample rate:": "Sample rate:",
+        "Scan for bluetooth MIDI devices": "Scan for Bluetooth MIDI devices",
+        "Show advanced settings...": "Show advanced settings",
+        "Test": "Play test tone",
+        "none": "none"
+    }
+}

@@ -104,8 +104,14 @@ them gets blocked. How they are implemented is decided when they are built.
 - User-visible text comes from language files, one JSON file per language, in their own config
   area. English is the source language and ships first; German follows. A new language is a new
   file and needs no code change.
-- Every config file carries a version number. Older versions are migrated when loaded, newer
-  versions are rejected with a message.
+- A language file has two sections. `texts` holds our own texts by id, such as `routing.inputs`,
+  so that correcting an English text leaves the other languages valid. `juce` holds JUCE's
+  built-in texts, keyed by JUCE's English original; they reach JUCE through `TRANS()`. A text
+  missing from the file shows its id. A message about a config file that can't be loaded names the
+  file and the position even then, so that a broken language file can still be found.
+- The shipped config files are in `config/`, one folder per area: `languages/` and `themes/`.
+- Every config file carries a version number (`"version": 1`). Older versions are migrated when
+  loaded, newer versions are rejected with a message.
 - Config files are never loaded or validated on the audio thread. Values that affect the engine
   reach it through the same real-time-safe handover as routing changes.
 - An invalid config file never crashes the application. The last valid state stays active, and the
@@ -131,10 +137,11 @@ One line per existing target. Add a line whenever a target is added.
 
 | Target | Purpose | Depends on |
 |---|---|---|
-| `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_formats` | JUCE |
+| `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_formats`, `juce_graphics` | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections, processing order, render plans and their handover to the audio thread | nothing but the standard library |
-| `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_engine`, `daw_juce`, Catch2 |
+| `daw_app` | The application without `main()`: config files and language files | `daw_engine`, `daw_juce` |
+| `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms
 

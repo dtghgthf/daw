@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 add_executable(daw_tests
+    app/ConfigFileTests.cpp
+    app/LanguageTests.cpp
+    app/ThemeTests.cpp
     engine/GraphRendererTests.cpp
     engine/GraphRenderTests.cpp
     engine/GraphTests.cpp
@@ -14,10 +17,13 @@ add_executable(daw_tests
 
 # Test helpers are included with their folder, e.g. "support/TestSignals.h".
 target_include_directories(daw_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(daw_tests PRIVATE daw_engine daw_juce daw_warnings Catch2::Catch2WithMain)
+target_link_libraries(daw_tests PRIVATE daw_app daw_engine daw_juce daw_warnings
+    Catch2::Catch2WithMain)
 
-# Used by defaultReferenceDirectories() in support/ReferenceAudio.cpp.
+# DAW_CONFIG_DIRECTORY lets the tests check the shipped config files. The other two are used by
+# defaultReferenceDirectories() in support/ReferenceAudio.cpp.
 target_compile_definitions(daw_tests PRIVATE
+    "DAW_CONFIG_DIRECTORY=\"${PROJECT_SOURCE_DIR}/config\""
     "DAW_REFERENCE_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/references\""
     "DAW_RENDER_FAILURE_DIRECTORY=\"${CMAKE_CURRENT_BINARY_DIR}/render-failures\"")
 

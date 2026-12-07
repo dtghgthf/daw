@@ -100,7 +100,11 @@ principles and don't copy its appearance:
 - Every colour, size and the typeface come from theme config files. The shipped default theme
   follows this guide.
 
-The typeface and the default colours are chosen with the first user interface.
+The typeface and the default colours are chosen in a design step of their own, before the user
+interface grows beyond the development build. Until then the development build uses JUCE's
+default look with colours from `config/themes/default.json`: the background of windows and menus
+is #1A2FBF, with JUCE's white text on it (9.5:1), and the accent colour is #FFFFFF, with black
+text and marks on it (21:1).
 
 ### Patterns to avoid
 

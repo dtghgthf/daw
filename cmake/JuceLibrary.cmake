@@ -8,7 +8,8 @@ add_library(daw_juce STATIC)
 target_link_libraries(daw_juce PRIVATE
     juce::juce_core
     juce::juce_audio_basics
-    juce::juce_audio_formats)
+    juce::juce_audio_formats
+    juce::juce_graphics)
 
 target_include_directories(daw_juce SYSTEM INTERFACE
     $<TARGET_PROPERTY:daw_juce,INCLUDE_DIRECTORIES>)
