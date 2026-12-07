@@ -12,8 +12,8 @@ namespace daw {
 class GraphRenderer;
 class Node;
 
-// The graph raises values below the smallest valid one to it: channel counts to 0 and
-// maxBlockSize to 1.
+// The graph keeps channel counts between 0 and channelLimit and maxBlockSize between 1 and
+// blockSizeLimit (EngineLimits.h).
 struct GraphSettings {
     int hardwareInputs = 0;
     int hardwareOutputs = 0;

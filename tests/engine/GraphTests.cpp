@@ -2,6 +2,7 @@
 
 #include "GraphTestHelpers.h"
 #include "TestNodes.h"
+#include "engine/EngineLimits.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
 #include "support/TestSignals.h"
@@ -77,6 +78,26 @@ TEST_CASE("Negative channel counts are raised to 0", "[engine][graph]") {
     juce::AudioBuffer<float> silence(1, numSamples);
     silence.clear();
     checkAudio(silence, renderInBlocks(renderer, makeTestSignal(1, numSamples), 1, blockSizes));
+}
+
+TEST_CASE("Channel counts above the limit are lowered to it", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = channelLimit + 1,
+                 .hardwareOutputs = channelLimit + 1,
+                 .maxBlockSize = 64},
+                renderer);
+    const auto node = std::make_unique<GainNode>(channelLimit + 1, 1.0f);
+    CHECK(node->numInputChannels() == channelLimit);
+    CHECK(node->numOutputChannels() == channelLimit);
+
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    CHECK(graph.connect({.node = in, .channel = channelLimit - 1},
+                        {.node = out, .channel = channelLimit - 1}) == GraphResult::ok);
+    CHECK(graph.connect({.node = in, .channel = channelLimit}, {.node = out, .channel = 0}) ==
+          GraphResult::channelOutOfRange);
+    CHECK(graph.connect({.node = in, .channel = 0}, {.node = out, .channel = channelLimit}) ==
+          GraphResult::channelOutOfRange);
 }
 
 TEST_CASE("Disconnecting needs an existing connection", "[engine][graph]") {

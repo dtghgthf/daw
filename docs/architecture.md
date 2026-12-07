@@ -41,7 +41,9 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   text from the language files.
 - Channel counts and the maximum block size come from the audio device and from plugins. Values
   below the smallest valid one are raised to it (0 channels, a block size of 1), so that a faulty
-  value can't stop the audio thread.
+  value can't stop the audio thread. Values above the limits in `EngineLimits.h` (1024 channels per
+  node and per hardware direction, a block size of 8192) are lowered to them, so that a render
+  plan can't reserve memory without bound.
 - A routing change takes effect at a block boundary without a ramp, so it can click. Ramps follow
   as a separate step before the first live use: a connection gets a level that fades to zero
   before the connection is removed.

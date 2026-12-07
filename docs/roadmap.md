@@ -32,9 +32,8 @@ Each point says when it has to be solved at the latest, where that is known.
   constructed, so a change of audio device needs a way to change them. The renderer has to outlive
   the graph, and the audio callback has to stop before the renderer is deleted. With the
   application.
-- Channel counts and the block size have no upper bound. With the application.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
-  only invalid graph settings have a defined answer: they are raised to the smallest valid value.
+  only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
 - Routing changes can click; ramps are planned in architecture.md. Before the first live use.
 - No test fails if `Graph::commit` goes back to collecting retired plans before it submits the new

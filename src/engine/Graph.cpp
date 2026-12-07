@@ -2,6 +2,7 @@
 
 #include "engine/Graph.h"
 
+#include "engine/EngineLimits.h"
 #include "engine/GraphRenderer.h"
 #include "engine/Node.h"
 #include "engine/ProcessingOrder.h"
@@ -15,13 +16,18 @@
 namespace daw {
 
 Graph::Graph(const GraphSettings& settings, GraphRenderer& graphRenderer)
-    : renderer(&graphRenderer), maxBlockSize(std::max(1, settings.maxBlockSize)) {
+    : renderer(&graphRenderer),
+      maxBlockSize(std::clamp(settings.maxBlockSize, 1, blockSizeLimit)) {
     edited.hardwareInput = NodeId{nextId++};
     edited.hardwareOutput = NodeId{nextId++};
     edited.nodes[edited.hardwareInput] = {
-        .numInputs = 0, .numOutputs = std::max(0, settings.hardwareInputs), .processor = nullptr};
+        .numInputs = 0,
+        .numOutputs = std::clamp(settings.hardwareInputs, 0, channelLimit),
+        .processor = nullptr};
     edited.nodes[edited.hardwareOutput] = {
-        .numInputs = std::max(0, settings.hardwareOutputs), .numOutputs = 0, .processor = nullptr};
+        .numInputs = std::clamp(settings.hardwareOutputs, 0, channelLimit),
+        .numOutputs = 0,
+        .processor = nullptr};
     committed = edited;
 }
 

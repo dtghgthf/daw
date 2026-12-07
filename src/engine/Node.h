@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "engine/EngineLimits.h"
+
 #include <algorithm>
 #include <span>
 
@@ -10,9 +12,10 @@ namespace daw {
 // A node of the audio graph that processes audio, such as a track, a plugin or a bus.
 class Node {
 public:
-    // Negative channel counts are raised to 0.
+    // Channel counts are kept between 0 and channelLimit.
     Node(int inputChannels, int outputChannels)
-        : numInputs(std::max(0, inputChannels)), numOutputs(std::max(0, outputChannels)) {}
+        : numInputs(std::clamp(inputChannels, 0, channelLimit)),
+          numOutputs(std::clamp(outputChannels, 0, channelLimit)) {}
     virtual ~Node() = default;
 
     Node(const Node&) = delete;

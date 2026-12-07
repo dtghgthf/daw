@@ -2,6 +2,7 @@
 
 #include "GraphTestHelpers.h"
 #include "TestNodes.h"
+#include "engine/EngineLimits.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
 #include "support/TestSignals.h"
@@ -106,6 +107,21 @@ TEST_CASE("A maximum block size below 1 is raised to 1", "[engine][render]") {
     const auto input = makeTestSignal(1, numSamples);
 
     checkAudio(input, renderInBlocks(renderer, input, 1, blockSizes));
+}
+
+TEST_CASE("A maximum block size above the limit is lowered to it", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = blockSizeLimit + 1},
+                renderer);
+    int calls = 0;
+    (void)graph.addNode(std::make_unique<ProcessCountingNode>(calls));
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    // One block one sample longer than the limit is rendered in two parts.
+    constexpr std::array oneBlock{blockSizeLimit + 1};
+    (void)renderInBlocks(renderer, makeTestSignal(1, blockSizeLimit + 1), 1, oneBlock);
+
+    CHECK(calls == 2);
 }
 
 TEST_CASE("An input without a connection is silent", "[engine][render]") {
