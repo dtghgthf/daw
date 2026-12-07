@@ -20,6 +20,10 @@ struct ReferenceDirectories {
     juce::File failures;
 };
 
+// The references checked into tests/references. Failed comparisons are written to
+// tests/render-failures in the build directory.
+ReferenceDirectories defaultReferenceDirectories();
+
 struct ReferenceCheck {
     bool passed = false;
     std::string message;

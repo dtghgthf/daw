@@ -2,6 +2,7 @@
 
 add_executable(daw_tests
     engine/GraphRendererTests.cpp
+    engine/GraphRenderTests.cpp
     engine/GraphTests.cpp
     engine/GraphThreadingTests.cpp
     engine/ProcessingOrderTests.cpp
@@ -14,6 +15,11 @@ add_executable(daw_tests
 # Test helpers are included with their folder, e.g. "support/TestSignals.h".
 target_include_directories(daw_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(daw_tests PRIVATE daw_engine daw_juce daw_warnings Catch2::Catch2WithMain)
+
+# Used by defaultReferenceDirectories() in support/ReferenceAudio.cpp.
+target_compile_definitions(daw_tests PRIVATE
+    "DAW_REFERENCE_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/references\""
+    "DAW_RENDER_FAILURE_DIRECTORY=\"${CMAKE_CURRENT_BINARY_DIR}/render-failures\"")
 
 include(Catch)
 catch_discover_tests(daw_tests)

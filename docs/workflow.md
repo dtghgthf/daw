@@ -46,6 +46,13 @@ in `tests/support`:
 - `checkAgainstReference` (`ReferenceAudio.h`) compares a render with a reference stored as a
   32-bit float WAV file. If they differ, it writes `<name>.actual.wav` and `<name>.diff.wav` so the
   difference can be listened to.
+- `defaultReferenceDirectories` (`ReferenceAudio.h`) points to the references in
+  `tests/references` and writes the files of failed comparisons to
+  `build/<preset>/tests/render-failures`.
+- Engine render tests feed audio through the graph in blocks of changing size, as an audio device
+  does (`renderInBlocks` in `tests/engine/GraphTestHelpers.h`). Before a render is compared with
+  its reference, the test checks it against a computed expectation where possible, so that an
+  updated reference is known to be right.
 - With `DAW_UPDATE_REFERENCES=1`, read by `referenceModeFromEnvironment`, render tests rewrite
   their references instead of comparing:
 

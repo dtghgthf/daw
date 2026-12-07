@@ -99,6 +99,11 @@ ReferenceMode referenceModeFromEnvironment() {
                : ReferenceMode::compare;
 }
 
+ReferenceDirectories defaultReferenceDirectories() {
+    return {.references = juce::File(DAW_REFERENCE_DIRECTORY),
+            .failures = juce::File(DAW_RENDER_FAILURE_DIRECTORY)};
+}
+
 ReferenceCheck checkAgainstReference(const juce::AudioBuffer<float>& rendered, double sampleRate,
                                      const juce::String& name,
                                      const ReferenceDirectories& directories, float tolerance,
