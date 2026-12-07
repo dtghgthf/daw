@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "GraphTestHelpers.h"
+#include "TestNodes.h"
+#include "engine/Graph.h"
+#include "engine/GraphRenderer.h"
+#include "support/TestSignals.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <memory>
+
+namespace daw::test {
+
+namespace {
+
+constexpr int numSamples = 1000;
+// Includes a single sample, the maximum block size and a block longer than the maximum.
+constexpr std::array blockSizes{64, 1, 256, 100, 300, 37};
+constexpr GraphSettings stereo{.hardwareInputs = 2, .hardwareOutputs = 2, .maxBlockSize = 256};
+
+juce::AudioBuffer<float> silence(int numChannels) {
+    juce::AudioBuffer<float> buffer(numChannels, numSamples);
+    buffer.clear();
+    return buffer;
+}
+
+} // namespace
+
+TEST_CASE("One output can feed several inputs", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 1});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    auto expected = silence(2);
+    expected.copyFrom(0, 0, input, 0, 0, numSamples);
+    expected.copyFrom(1, 0, input, 0, 0, numSamples);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("Connections into one input are summed", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    auto expected = silence(2);
+    expected.copyFrom(0, 0, input, 0, 0, numSamples);
+    expected.addFrom(0, 0, input, 1, 0, numSamples);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("An input without a connection is silent", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId gain = graph.addNode(std::make_unique<GainNode>(2, 0.5f));
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = gain, .channel = 0});
+    requireConnection(graph, {.node = gain, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = gain, .channel = 1}, {.node = out, .channel = 1});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    auto expected = silence(2);
+    expected.addFrom(0, 0, input, 0, 0, numSamples, 0.5f);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("Channels can be swapped", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 1});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    auto expected = silence(2);
+    expected.copyFrom(0, 0, input, 1, 0, numSamples);
+    expected.copyFrom(1, 0, input, 0, 0, numSamples);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("Nodes run in processing order, not in the order they were added", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId second = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    const NodeId first = graph.addNode(std::make_unique<GainNode>(1, 0.25f));
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = first, .channel = 0});
+    requireConnection(graph, {.node = first, .channel = 0}, {.node = second, .channel = 0});
+    requireConnection(graph, {.node = second, .channel = 0}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    auto expected = silence(2);
+    expected.addFrom(0, 0, input, 0, 0, numSamples, 0.125f);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("Missing device channels are silent and extra ones are cleared", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 1});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    // The device has one input instead of two and three outputs instead of two.
+    const auto input = makeTestSignal(1, numSamples);
+    auto expected = silence(3);
+    expected.copyFrom(0, 0, input, 0, 0, numSamples);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 3, blockSizes));
+}
+
+} // namespace daw::test

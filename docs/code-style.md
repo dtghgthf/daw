@@ -46,4 +46,5 @@ clang-tidy enforces these rules.
 ## Language
 
 - C++20 without compiler extensions.
-- Ownership through `std::unique_ptr`; no raw `new` or `delete`.
+- Ownership through `std::unique_ptr`; no raw `new` or `delete`. `std::shared_ptr` only where
+  ownership is really shared, such as nodes held by the graph and by its render plans.

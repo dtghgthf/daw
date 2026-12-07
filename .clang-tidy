@@ -14,6 +14,9 @@ Checks:
   - -bugprone-easily-swappable-parameters
   # Audio code walks sample buffers through raw pointers.
   - -cppcoreguidelines-pro-bounds-pointer-arithmetic
+  # Audio code indexes channel and buffer lists; the checked alternative at() throws, which the
+  # audio thread must not do.
+  - -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access
   # Literals in DSP formulas and tests read better in place than as named constants.
   - -cppcoreguidelines-avoid-magic-numbers
   - -readability-magic-numbers

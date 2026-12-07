@@ -12,7 +12,54 @@ graph, and it has to work in live use.
 
 A routing change never edits the graph while the audio thread processes it. The change is
 prepared on another thread and handed over in a way that follows the real-time rules (see
-realtime-rules.md). The handover mechanism is decided together with the graph implementation.
+realtime-rules.md).
+
+The code is in `src/engine`. `Graph` is what the control thread edits, `RenderPlan` is what the
+audio thread renders, and `GraphRenderer` hands plans from one to the other.
+
+### Nodes and connections
+
+- Every node has numbered mono input and output channels. A connection leads from one output
+  channel to one input channel, so a stereo signal needs two. Several connections into one input
+  channel are summed; this is how a bus mixes.
+- The hardware inputs are the output channels of the hardware input node, and the hardware outputs
+  are the input channels of the hardware output node. Both nodes always exist and can't be
+  removed. They have no `Node` object: the render plan copies their audio from and to the device.
+- Node ids are integers, unique within a project and never reused, so that automation and saved
+  projects can refer to a node across sessions.
+- Cycles are rejected: no node receives its own output, directly or through other nodes.
+- The processing order puts every node after the nodes it receives audio from. Nodes that don't
+  depend on each other are ordered by id, so the same graph always renders the same way. Nodes
+  without connections are processed too, so that their state carries on.
+
+### Editing
+
+- All edits run on one control thread. They are collected and take effect together with
+  `commit()`, in the same audio block. A commit checks the result as a whole. If the result is
+  invalid, all edits since the last commit are discarded and the last valid graph keeps playing.
+- Errors are returned as codes (`GraphResult`), never as text. The application turns them into
+  text from the language files.
+- A routing change takes effect at a block boundary without a ramp, so it can click. Ramps follow
+  as a separate step before the first live use: a connection gets a level that fades to zero
+  before the connection is removed.
+
+### Render plans and their handover
+
+- Every commit builds a new render plan on the control thread. A plan holds the nodes in
+  processing order and, for every channel, the buffer it reads or writes. The audio thread only
+  renders plans and never sees the graph.
+- Every output channel has a buffer of its own, prepared for the maximum block size. An input
+  channel with one connection reads the source's buffer directly, one with several connections
+  gets a buffer that holds their sum, and one without a connection reads silence. Sources are
+  summed in a fixed order, so the result doesn't depend on the order of the edits.
+- Two atomic pointers hand plans over. The control thread puts a new plan into `pending`. At the
+  start of a block the audio thread takes it and puts the previous plan into `retired`, where the
+  control thread deletes it. A pending plan the audio thread never took is replaced and deleted at
+  once. Neither thread waits for the other, and the audio thread never allocates or frees memory.
+- Nodes are owned jointly by the graph and by every plan that uses them (`std::shared_ptr`). A
+  removed node lives until the last plan that uses it is deleted on the control thread.
+- Blocks longer than the maximum block size are rendered in parts. If the device has more or
+  fewer channels than the hardware nodes, missing inputs are silent and extra outputs are cleared.
 
 ## Planned features that must stay possible
 
@@ -70,7 +117,7 @@ One line per existing target. Add a line whenever a target is added.
 |---|---|---|
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_formats` | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
-| `daw_engine` | The audio graph: nodes, connections, processing order | nothing but the standard library |
+| `daw_engine` | The audio graph: nodes, connections, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms

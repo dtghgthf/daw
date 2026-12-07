@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#pragma once
+
+#include "engine/GraphModel.h"
+
+#include <cstdint>
+#include <memory>
+
+namespace daw {
+
+class GraphRenderer;
+class Node;
+
+struct GraphSettings {
+    int hardwareInputs = 0;
+    int hardwareOutputs = 0;
+    // The longest block the render plans prepare buffers for; at least 1.
+    int maxBlockSize = 0;
+};
+
+enum class GraphResult {
+    ok,
+    unknownNode,
+    channelOutOfRange,
+    alreadyConnected,
+    notConnected,
+    hardwareNodeCannotBeRemoved,
+    cycle,
+};
+
+// The audio graph as the control thread edits it. Edits are collected and take effect together
+// with commit(), in the same audio block. All methods run on the same control thread.
+//
+// The graph always contains a hardware input node, whose output channels are the device inputs,
+// and a hardware output node, whose input channels are the device outputs.
+class Graph {
+public:
+    // graphRenderer receives the render plans and must outlive the graph.
+    Graph(const GraphSettings& settings, GraphRenderer& graphRenderer);
+
+    [[nodiscard]] NodeId hardwareInputNode() const;
+    [[nodiscard]] NodeId hardwareOutputNode() const;
+
+    // node must not be empty. Its id is valid once commit() succeeds.
+    NodeId addNode(std::unique_ptr<Node> node);
+
+    // Removes the node together with all of its connections.
+    [[nodiscard]] GraphResult removeNode(NodeId node);
+
+    [[nodiscard]] GraphResult connect(OutputChannel source, InputChannel destination);
+    [[nodiscard]] GraphResult disconnect(OutputChannel source, InputChannel destination);
+
+    // Checks the edits since the last commit and hands the result to the audio thread. If the
+    // edits form a cycle, they are discarded and the audio thread keeps the last valid graph.
+    [[nodiscard]] GraphResult commit();
+
+private:
+    [[nodiscard]] GraphResult checkChannels(OutputChannel source, InputChannel destination) const;
+
+    GraphRenderer* renderer;
+    int maxBlockSize;
+    std::uint64_t nextId = 1;
+    GraphModel committed;
+    GraphModel edited;
+};
+
+} // namespace daw

@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "GraphTestHelpers.h"
+#include "TestNodes.h"
+#include "engine/Graph.h"
+#include "engine/GraphRenderer.h"
+#include "support/TestSignals.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <array>
+#include <memory>
+
+namespace daw::test {
+
+namespace {
+
+constexpr int numSamples = 256;
+constexpr std::array blockSizes{64};
+constexpr GraphSettings stereo{.hardwareInputs = 2, .hardwareOutputs = 2, .maxBlockSize = 64};
+
+// What the hardware outputs carry when only input 0 is connected, to output 0.
+juce::AudioBuffer<float> firstInputOnFirstOutput(const juce::AudioBuffer<float>& input) {
+    juce::AudioBuffer<float> expected(2, numSamples);
+    expected.clear();
+    expected.copyFrom(0, 0, input, 0, 0, numSamples);
+    return expected;
+}
+
+} // namespace
+
+TEST_CASE("Connecting checks nodes and channels", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId unknown{1000};
+
+    CHECK(graph.connect({.node = unknown, .channel = 0}, {.node = out, .channel = 0}) ==
+          GraphResult::unknownNode);
+    CHECK(graph.connect({.node = in, .channel = 0}, {.node = unknown, .channel = 0}) ==
+          GraphResult::unknownNode);
+    CHECK(graph.connect({.node = in, .channel = 2}, {.node = out, .channel = 0}) ==
+          GraphResult::channelOutOfRange);
+    CHECK(graph.connect({.node = in, .channel = 0}, {.node = out, .channel = -1}) ==
+          GraphResult::channelOutOfRange);
+    CHECK(graph.connect({.node = out, .channel = 0}, {.node = in, .channel = 0}) ==
+          GraphResult::channelOutOfRange);
+
+    CHECK(graph.connect({.node = in, .channel = 0}, {.node = out, .channel = 0}) ==
+          GraphResult::ok);
+    CHECK(graph.connect({.node = in, .channel = 0}, {.node = out, .channel = 0}) ==
+          GraphResult::alreadyConnected);
+}
+
+TEST_CASE("Disconnecting needs an existing connection", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+
+    CHECK(graph.disconnect({.node = in, .channel = 1}, {.node = out, .channel = 0}) ==
+          GraphResult::notConnected);
+    CHECK(graph.disconnect({.node = in, .channel = 0}, {.node = out, .channel = 0}) ==
+          GraphResult::ok);
+    CHECK(graph.disconnect({.node = in, .channel = 0}, {.node = out, .channel = 0}) ==
+          GraphResult::notConnected);
+}
+
+TEST_CASE("Only nodes that exist and aren't hardware can be removed", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+
+    CHECK(graph.removeNode(graph.hardwareInputNode()) == GraphResult::hardwareNodeCannotBeRemoved);
+    CHECK(graph.removeNode(graph.hardwareOutputNode()) == GraphResult::hardwareNodeCannotBeRemoved);
+    CHECK(graph.removeNode(NodeId{1000}) == GraphResult::unknownNode);
+
+    const NodeId gain = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    CHECK(graph.removeNode(gain) == GraphResult::ok);
+    CHECK(graph.removeNode(gain) == GraphResult::unknownNode);
+}
+
+TEST_CASE("Edits take effect with commit", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    REQUIRE(graph.commit() == GraphResult::ok);
+    const auto input = makeTestSignal(2, numSamples);
+
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    juce::AudioBuffer<float> silence(2, numSamples);
+    silence.clear();
+    checkAudio(silence, renderInBlocks(renderer, input, 2, blockSizes));
+
+    REQUIRE(graph.commit() == GraphResult::ok);
+    checkAudio(firstInputOnFirstOutput(input), renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("A commit that creates a cycle is rejected and the last graph keeps playing",
+          "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const NodeId first = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    const NodeId second = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    requireConnection(graph, {.node = first, .channel = 0}, {.node = second, .channel = 0});
+    requireConnection(graph, {.node = second, .channel = 0}, {.node = first, .channel = 0});
+    requireConnection(graph, {.node = second, .channel = 0}, {.node = out, .channel = 1});
+
+    CHECK(graph.commit() == GraphResult::cycle);
+
+    const auto input = makeTestSignal(2, numSamples);
+    checkAudio(firstInputOnFirstOutput(input), renderInBlocks(renderer, input, 2, blockSizes));
+    // The rejected edits are gone, including the nodes they added.
+    CHECK(graph.removeNode(first) == GraphResult::unknownNode);
+}
+
+TEST_CASE("Removing a node removes its connections", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId gain = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = gain, .channel = 0});
+    requireConnection(graph, {.node = gain, .channel = 0}, {.node = out, .channel = 1});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    REQUIRE(graph.removeNode(gain) == GraphResult::ok);
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    checkAudio(firstInputOnFirstOutput(input), renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+} // namespace daw::test
