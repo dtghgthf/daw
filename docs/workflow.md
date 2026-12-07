@@ -91,7 +91,12 @@ A task is done when:
 - [ ] no planned feature is blocked (list in architecture.md)
 - [ ] the module directory in architecture.md and the other documents are up to date
 
-A separate review agent will use this list for its quality check.
+The review agent in `.claude/agents/quality-review.md` checks a step against this list. Claude
+runs it at the end of every step, before asking the owner to approve a commit, and passes it the
+change and the planned commit messages. The agent runs all checks itself and changes nothing.
+Claude tells the owner in German what the agent checked and found. Its findings are fixed only
+after the owner approves. Problems the Stop hook reports too (a failing debug build, test or
+clang-tidy check) are the exception: Claude fixes them at once and tells the owner.
 
 ## Git
 
