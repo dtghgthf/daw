@@ -50,4 +50,20 @@ private:
     int* destructions;
 };
 
+// Passes one channel through and counts its process() calls, so that tests can see whether the
+// render plan processes it.
+class ProcessCountingNode final : public Node {
+public:
+    explicit ProcessCountingNode(int& processCounter) : Node(1, 1), calls(&processCounter) {}
+
+    void process(std::span<const float* const> inputs, std::span<float* const> outputs,
+                 int numSamples) noexcept [[clang::nonblocking]] override {
+        ++*calls;
+        copySamples(outputs.front(), inputs.front(), numSamples);
+    }
+
+private:
+    int* calls;
+};
+
 } // namespace daw::test

@@ -64,6 +64,38 @@ TEST_CASE("Connections into one input are summed", "[engine][render]") {
     checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
 }
 
+TEST_CASE("Connections into a node input are summed", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId gain = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = gain, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = gain, .channel = 0});
+    requireConnection(graph, {.node = gain, .channel = 0}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    auto expected = silence(2);
+    expected.addFrom(0, 0, input, 0, 0, numSamples, 0.5f);
+    expected.addFrom(0, 0, input, 1, 0, numSamples, 0.5f);
+
+    checkAudio(expected, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("Nodes without connections are processed", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    int calls = 0;
+    (void)graph.addNode(std::make_unique<ProcessCountingNode>(calls));
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    constexpr std::array blocksOf100{100};
+    (void)renderInBlocks(renderer, makeTestSignal(2, numSamples), 2, blocksOf100);
+
+    CHECK(calls == numSamples / 100);
+}
+
 TEST_CASE("A maximum block size below 1 is raised to 1", "[engine][render]") {
     GraphRenderer renderer;
     Graph graph({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 0}, renderer);
