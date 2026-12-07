@@ -44,8 +44,10 @@ void GraphRenderer::process(std::span<const float* const> hardwareInputs,
     }
 
     if (current == nullptr) {
-        for (float* const output : hardwareOutputs)
-            clearSamples(output, numSamples);
+        for (float* const output : hardwareOutputs) {
+            if (output != nullptr)
+                clearSamples(output, numSamples);
+        }
         return;
     }
 

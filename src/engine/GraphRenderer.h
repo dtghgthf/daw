@@ -39,7 +39,8 @@ public:
     // Control thread. Deletes the plans the audio thread no longer uses.
     void collectRetiredPlans();
 
-    // Audio thread. Without a plan, the hardware outputs are silent.
+    // Audio thread. Without a plan, the hardware outputs are silent. A null channel pointer is a
+    // channel the device doesn't use: a null input is silent, a null output is skipped.
     void process(std::span<const float* const> hardwareInputs,
                  std::span<float* const> hardwareOutputs, int numSamples) noexcept
         [[clang::nonblocking]];

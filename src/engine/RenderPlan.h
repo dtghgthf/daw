@@ -26,7 +26,8 @@ public:
 
     // Runs on the audio thread. Blocks longer than maxSamplesPerBlock are rendered in parts. If the
     // device has more channels than the hardware nodes, the extra inputs are ignored and the extra
-    // outputs are cleared; if it has fewer, the missing inputs are silent.
+    // outputs are cleared; if it has fewer, the missing inputs are silent. A null input is silent,
+    // and a null output is skipped.
     void render(std::span<const float* const> hardwareInputs,
                 std::span<float* const> hardwareOutputs, int numSamples) noexcept
         [[clang::nonblocking]];

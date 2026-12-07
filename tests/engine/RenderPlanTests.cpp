@@ -195,4 +195,31 @@ TEST_CASE("Missing device channels are silent and extra ones are cleared", "[eng
     checkAudio(expected, renderInBlocks(renderer, input, 3, blockSizes));
 }
 
+TEST_CASE("A null input from the device is silent and a null output is skipped",
+          "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = 2, .hardwareOutputs = 3, .maxBlockSize = 256}, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 2});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 1});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    juce::AudioBuffer<float> output(3, numSamples);
+    output.clear();
+    const std::array<const float*, 2> inputs{nullptr, input.getReadPointer(1)};
+    const std::array<float*, 3> outputs{output.getWritePointer(0), nullptr,
+                                        output.getWritePointer(2)};
+    // A value the renderer must overwrite.
+    output.setSample(2, 0, 1.0f);
+
+    renderer.process(inputs, outputs, numSamples);
+
+    auto expected = silence(3);
+    expected.copyFrom(0, 0, input, 1, 0, numSamples);
+    checkAudio(expected, output);
+}
+
 } // namespace daw::test

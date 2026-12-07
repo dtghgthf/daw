@@ -68,6 +68,8 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   removed node lives until the last plan that uses it is deleted on the control thread.
 - Blocks longer than the maximum block size are rendered in parts. If the device has more or
   fewer channels than the hardware nodes, missing inputs are silent and extra outputs are cleared.
+  A null channel pointer from the device is a channel it doesn't use: a null input is silent, a
+  null output is skipped.
 
 ## Planned features that must stay possible
 

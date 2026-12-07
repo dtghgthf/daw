@@ -80,6 +80,21 @@ TEST_CASE("Without a plan the outputs are silent", "[engine][renderer]") {
     checkAudio(silence, renderInBlocks(renderer, makeTestSignal(1, numSamples), 1, blockSizes));
 }
 
+TEST_CASE("Without a plan a null output is skipped", "[engine][renderer]") {
+    GraphRenderer renderer;
+    juce::AudioBuffer<float> output(2, numSamples);
+    output.clear();
+    output.setSample(1, 0, 1.0f);
+    const std::array<const float*, 0> inputs{};
+    const std::array<float*, 2> outputs{nullptr, output.getWritePointer(1)};
+
+    renderer.process(inputs, outputs, numSamples);
+
+    juce::AudioBuffer<float> silence(2, numSamples);
+    silence.clear();
+    checkAudio(silence, output);
+}
+
 TEST_CASE("A plan the audio thread never took is deleted when the next one arrives",
           "[engine][renderer]") {
     int destructions = 0;

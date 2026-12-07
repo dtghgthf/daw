@@ -24,8 +24,6 @@ Each point says when it has to be solved at the latest, where that is known.
 
 - `Node` knows no sample rate and has no preparation step before processing starts, only
   `process()`. With the application.
-- `GraphRenderer::process` doesn't say whether channel pointers from the device may be null. JUCE
-  can pass null. With the application.
 - Retired plans, and removed nodes with them, are deleted only at the next commit. The application
   needs a timer on the control thread that calls `collectRetiredPlans()`. With the application.
 - `Graph` takes the hardware channel counts and the maximum block size only when it is

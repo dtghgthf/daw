@@ -123,7 +123,7 @@ void RenderPlan::renderPart(std::span<const float* const> hardwareInputs,
                             int numSamples) noexcept [[clang::nonblocking]] {
     for (std::size_t channel = 0; channel < hardwareInputBuffers.size(); ++channel) {
         float* const destination = hardwareInputBuffers[channel];
-        if (channel < hardwareInputs.size())
+        if (channel < hardwareInputs.size() && hardwareInputs[channel] != nullptr)
             copySamples(destination, hardwareInputs[channel] + offset, numSamples);
         else
             clearSamples(destination, numSamples);
@@ -137,6 +137,9 @@ void RenderPlan::renderPart(std::span<const float* const> hardwareInputs,
     computeSums(hardwareOutputSums, numSamples);
 
     for (std::size_t channel = 0; channel < hardwareOutputs.size(); ++channel) {
+        if (hardwareOutputs[channel] == nullptr)
+            continue;
+
         float* const destination = hardwareOutputs[channel] + offset;
         if (channel < hardwareOutputSources.size())
             copySamples(destination, hardwareOutputSources[channel], numSamples);
