@@ -52,10 +52,13 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   channel with one connection reads the source's buffer directly, one with several connections
   gets a buffer that holds their sum, and one without a connection reads silence. Sources are
   summed in a fixed order, so the result doesn't depend on the order of the edits.
-- Two atomic pointers hand plans over. The control thread puts a new plan into `pending`. At the
-  start of a block the audio thread takes it and puts the previous plan into `retired`, where the
-  control thread deletes it. A pending plan the audio thread never took is replaced and deleted at
-  once. Neither thread waits for the other, and the audio thread never allocates or frees memory.
+- Atomic pointers hand plans over. The control thread puts a new plan into `pending`. At the
+  start of a block the audio thread takes it and puts the previous plan into one of two `retired`
+  slots, where the control thread deletes it. The control thread collects the retired plans after
+  every new plan. A block still running at that moment can fill at most one slot, so the next
+  block can always switch to the new plan. A pending plan the audio thread never took is replaced
+  and deleted at once. Neither thread waits for the other, and the audio thread never allocates or
+  frees memory.
 - Nodes are owned jointly by the graph and by every plan that uses them (`std::shared_ptr`). A
   removed node lives until the last plan that uses it is deleted on the control thread.
 - Blocks longer than the maximum block size are rendered in parts. If the device has more or

@@ -74,8 +74,9 @@ GraphResult Graph::commit() {
         return GraphResult::cycle;
     }
 
-    renderer->collectRetiredPlan();
+    // Collecting after submit() lets the new plan go live in the next block (see GraphRenderer).
     renderer->submit(std::make_unique<RenderPlan>(edited, *order, maxBlockSize));
+    renderer->collectRetiredPlans();
     committed = edited;
     return GraphResult::ok;
 }
