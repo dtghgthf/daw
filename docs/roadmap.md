@@ -24,10 +24,6 @@ Each point says when it has to be solved at the latest, where that is known.
 
 - `Node` knows no sample rate and has no preparation step before processing starts, only
   `process()`. With the application.
-- Retired plans, and removed nodes with them, are deleted only at the next commit. The application
-  needs a timer on the control thread that calls `collectRetiredPlans()`. With the application.
-- The renderer has to outlive the graph, and the audio callback has to stop before the renderer
-  is deleted. With the application.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
@@ -35,6 +31,12 @@ Each point says when it has to be solved at the latest, where that is known.
 - No test fails if `Graph::commit` goes back to collecting retired plans before it submits the new
   plan, the order that 945bab7 fixed. A test would need a hook in the audio code just for testing.
   The owner hasn't decided whether to accept this gap.
+- JUCE's `AudioDeviceManager` locks a `CriticalSection`, allocates and frees memory in its audio
+  callback (architecture.md, section The audio device). It happens only when the device starts,
+  the block size or the number of outputs grows, the test tone plays or the default MIDI output
+  changes. An own device handling without `AudioDeviceManager` in the audio path avoids it, but
+  also loses JUCE's device selector. Before MIDI output to external devices, which in JUCE goes
+  through the same lock, and at the latest before the first live use.
 - `Node::process` has no MIDI or timing arguments. With MIDI tracks.
 - The channel counts of a `Node` are fixed when it is constructed, but a VST3 plugin can change
   its bus layout. With VST3 instruments.

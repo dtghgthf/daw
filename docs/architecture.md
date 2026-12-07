@@ -77,6 +77,29 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   A null channel pointer from the device is a channel it doesn't use: a null input is silent, a
   null output is skipped.
 
+### The audio device
+
+- The control thread of the graph is JUCE's message thread. `AudioEngine` in `src/app` owns the
+  audio device, the graph and the renderer. When it is deleted, it stops the device callback
+  first, then deletes the graph and the renderer last.
+- The hardware nodes have one channel per physical channel of the device, so that a connection
+  stays with its socket when channels are switched on or off. JUCE passes only the active
+  channels, packed one after the other; `DeviceCallback` puts each one back at its physical
+  position and passes null for the inactive ones.
+- After a change of device, `AudioDeviceManager` reports it on the message thread, and the graph
+  takes the new channel counts and block size with `changeSettings` and a commit. Until the new
+  plan arrives, the old one plays on; it copes with other channel counts and block sizes.
+- A timer on the message thread collects retired plans every 100 ms, so that removed nodes are
+  deleted even when no commit follows.
+- JUCE's `AudioDeviceManager` breaks the real-time rules in its audio callback, before it calls
+  ours. RealtimeSanitizer doesn't see this, because JUCE's function isn't marked.
+  - It locks a `CriticalSection`. The message thread holds it only while callbacks are added or
+    removed, while the device starts or stops, while it plays the test tone and while it changes
+    the default MIDI output; a routing change doesn't touch it.
+  - It sizes a buffer of its own (`tempBuffer.setSize`), which allocates in the first block after
+    the device starts and again whenever the block size or the number of outputs grows.
+  - It frees the test tone on the audio thread when the tone has played.
+
 ## Planned features that must stay possible
 
 These features are not built yet. Every design decision is checked against them, so that none of
@@ -137,10 +160,10 @@ One line per existing target. Add a line whenever a target is added.
 
 | Target | Purpose | Depends on |
 |---|---|---|
-| `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_formats`, `juce_graphics` | JUCE |
+| `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_graphics` | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections, processing order, render plans and their handover to the audio thread | nothing but the standard library |
-| `daw_app` | The application without `main()`: config files and language files | `daw_engine`, `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files and the audio device | `daw_engine`, `daw_juce` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms

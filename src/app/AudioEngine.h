@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#pragma once
+
+#include "app/DeviceCallback.h"
+#include "engine/Graph.h"
+#include "engine/GraphRenderer.h"
+
+#include <juce_audio_devices/juce_audio_devices.h>
+#include <juce_events/juce_events.h>
+
+namespace daw {
+
+// Owns the audio device and the graph it plays. All methods run on the message thread, which is
+// the control thread of the graph.
+class AudioEngine final : private juce::ChangeListener {
+public:
+    AudioEngine();
+    // Stops the device callback before the graph and the renderer are deleted.
+    ~AudioEngine() override;
+
+    AudioEngine(const AudioEngine&) = delete;
+    AudioEngine& operator=(const AudioEngine&) = delete;
+    AudioEngine(AudioEngine&&) = delete;
+    AudioEngine& operator=(AudioEngine&&) = delete;
+
+    // Opens the system's default device with all its channels. Returns JUCE's error message, or
+    // an empty string on success.
+    [[nodiscard]] juce::String openDefaultDevice();
+
+    [[nodiscard]] juce::AudioDeviceManager& devices();
+
+    // Sends a change message after the graph has followed a change of device.
+    [[nodiscard]] juce::ChangeBroadcaster& deviceChanges();
+
+    // One name per channel of the hardware nodes: every physical channel of the current device, up
+    // to channelLimit. Not const because JUCE's device doesn't mark its getters const.
+    [[nodiscard]] juce::StringArray inputNames();
+    [[nodiscard]] juce::StringArray outputNames();
+
+private:
+    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+
+    // Declared in this order so that they are deleted in the opposite one: the device first, the
+    // renderer last.
+    GraphRenderer renderer;
+    Graph graph;
+    DeviceCallback callback;
+    juce::AudioDeviceManager deviceManager;
+    juce::ChangeBroadcaster changes;
+    juce::TimedCallback collection{[this] { renderer.collectRetiredPlans(); }};
+};
+
+} // namespace daw

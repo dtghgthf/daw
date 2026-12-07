@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "app/AudioEngine.h"
+
+#include "engine/EngineLimits.h"
+
+namespace daw {
+
+namespace {
+
+// How often plans the audio thread no longer uses are deleted, and removed nodes with them. The
+// collection is cheap; the interval only decides how long that memory stays in use.
+constexpr int collectionIntervalMs = 100;
+
+juce::StringArray limited(juce::StringArray names) {
+    names.removeRange(channelLimit, names.size() - channelLimit);
+    return names;
+}
+
+} // namespace
+
+AudioEngine::AudioEngine()
+    : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1}, renderer),
+      callback(renderer) {
+    deviceManager.addChangeListener(this);
+    deviceManager.addAudioCallback(&callback);
+    collection.startTimer(collectionIntervalMs);
+}
+
+AudioEngine::~AudioEngine() {
+    collection.stopTimer();
+    deviceManager.removeChangeListener(this);
+    // Returns only when the audio thread has left the callback for good.
+    deviceManager.removeAudioCallback(&callback);
+    deviceManager.closeAudioDevice();
+}
+
+juce::String AudioEngine::openDefaultDevice() {
+    return deviceManager.initialise(channelLimit, channelLimit, nullptr, true);
+}
+
+juce::AudioDeviceManager& AudioEngine::devices() { return deviceManager; }
+
+juce::ChangeBroadcaster& AudioEngine::deviceChanges() { return changes; }
+
+juce::StringArray AudioEngine::inputNames() {
+    juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
+    return device != nullptr ? limited(device->getInputChannelNames()) : juce::StringArray();
+}
+
+juce::StringArray AudioEngine::outputNames() {
+    juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
+    return device != nullptr ? limited(device->getOutputChannelNames()) : juce::StringArray();
+}
+
+void AudioEngine::changeListenerCallback([[maybe_unused]] juce::ChangeBroadcaster* source) {
+    // Until the new plan arrives, the renderer plays the old one, which copes with other channel
+    // counts and block sizes.
+    juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
+    graph.changeSettings(
+        {.hardwareInputs = inputNames().size(),
+         .hardwareOutputs = outputNames().size(),
+         .maxBlockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 1});
+
+    // Routing edits are committed at once, so only the settings are pending and can't form a
+    // cycle.
+    [[maybe_unused]] const GraphResult result = graph.commit();
+    changes.sendChangeMessage();
+}
+
+} // namespace daw
