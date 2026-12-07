@@ -11,6 +11,12 @@ the git history.
    `RoutingMatrix` and `MainWindow` keep in code into the theme, together with the colours that
    still come from JUCE's dark scheme: the surfaces of controls and the text colour. With the
    owner's background #1A2FBF, JUCE's control surfaces (#263238) stand out from it only by 1.4:1.
+   Decided so far: Space Grotesk for names, headings and text, Necto Mono for values; both are
+   under the SIL Open Font License and can ship with the application. Space Grotesk is a typeface
+   generated designs keep choosing (style-guide.md, Patterns to avoid). The owner keeps it for its
+   licence, and because Necto Mono for values and the Console theme give the pair a look of its
+   own. The reason moves to the style guide when this step ends. Two themes are designed first:
+   Console, #1A2FBF on every surface with white marks, and a neutral dark theme.
 
 The goals in CLAUDE.md get a place in this list once the owner sets their order.
 
