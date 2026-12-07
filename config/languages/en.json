@@ -7,7 +7,13 @@
         "config.invalidVersion": "{file} has no valid version number.",
         "config.newerVersion": "{file} has version {detail}, which is newer than this application can read.",
         "config.invalidValue": "{file} has an invalid value at {detail}.",
-        "message.close": "Close"
+        "device.openFailed": "The audio device can't be opened ({detail}). Choose another device in the device settings.",
+        "message.close": "Close",
+        "app.microphonePermission": "The inputs of your audio interface are played through its outputs.",
+        "routing.inputs": "Inputs",
+        "routing.outputs": "Outputs",
+        "routing.connection": "{input} to {output}",
+        "routing.noChannels": "There are no inputs and outputs to connect. Choose an audio device that has both in the device settings."
     },
     "juce": {
         "(no audio input channels found)": "(no audio input channels found)",

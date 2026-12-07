@@ -6,13 +6,11 @@ the git history.
 
 ## Next steps
 
-1. Application with a real audio device: a hardware input is routed live to a hardware output, so
-   that the engine runs under real conditions. The details are decided at the start of the step.
-   The step settles the open points due with the application; the points under "Tests and
-   tooling" are not part of it. One question for it concerns JUCE's ready-made device selector
-   (`AudioDeviceSelectorComponent`): most of its text goes through JUCE's `TRANS()`, which a
-   mapping from our language files can reach. A few strings can't be translated, and several
-   don't follow the style guide.
+1. Design: choose the typeface and the default colours (style-guide.md, section Design), before
+   the user interface grows beyond the development build. The step moves the sizes that
+   `RoutingMatrix` and `MainWindow` keep in code into the theme, together with the colours that
+   still come from JUCE's dark scheme: the surfaces of controls and the text colour. With the
+   owner's background #1A2FBF, JUCE's control surfaces (#263238) stand out from it only by 1.4:1.
 
 The goals in CLAUDE.md get a place in this list once the owner sets their order.
 
@@ -23,7 +21,7 @@ Each point says when it has to be solved at the latest, where that is known.
 ### Engine
 
 - `Node` knows no sample rate and has no preparation step before processing starts, only
-  `process()`. With the application.
+  `process()`. With the first node that processes audio.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
@@ -41,6 +39,18 @@ Each point says when it has to be solved at the latest, where that is known.
 - The channel counts of a `Node` are fixed when it is constructed, but a VST3 plugin can change
   its bus layout. With VST3 instruments.
 
+### Application
+
+- JUCE's device selector builds some texts in code, which our language files can't reach:
+  "<< none >>" around the translatable "none", " Hz" and " samples (… ms)". The button "Hide/Show
+  advanced settings..." is too, but it is switched off. `TRANS("OK")` is left unmapped because
+  every JUCE dialog shares it. An own device view solves this. Before the German language file.
+- The device settings aren't saved; every start opens the system's default device. The language
+  and theme files come only from the application bundle, and the user can't select others yet.
+  With the config system, which also decides where user files live.
+- `AudioEngine`, `RoutingMatrix` and `MainWindow` have no automated tests, because they need a
+  real audio device or a window. The owner tested them by hand with a real interface.
+
 ### Tests and tooling
 
 - The Stop hook runs clang-tidy only on `.cpp` files. A changed header without a `.cpp` file of
@@ -48,6 +58,8 @@ Each point says when it has to be solved at the latest, where that is known.
 - The Stop hook and the plain workflow command don't unset `DAW_UPDATE_REFERENCES`. If it is set
   in the environment, the tests overwrite the references instead of comparing.
 - The test presets have no timeout, so a hanging test blocks the whole run.
+- Every test runs in its own process, and since the tests link JUCE's GUI modules, each process
+  takes about 0.09 s to start. 64 tests take about 6 s, and the time grows with every test.
 - Two Claude sessions in the same folder share the working tree and `build/`, so the Stop hook of
   one builds the unfinished work of the other. A worktree per session avoids that, but needs its
   own submodule checkout and a first build that compiles JUCE again.

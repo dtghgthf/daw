@@ -10,7 +10,9 @@ target_link_libraries(daw_juce PRIVATE
     juce::juce_audio_basics
     juce::juce_audio_devices
     juce::juce_audio_formats
-    juce::juce_graphics)
+    juce::juce_audio_utils
+    juce::juce_graphics
+    juce::juce_gui_basics)
 
 target_include_directories(daw_juce SYSTEM INTERFACE
     $<TARGET_PROPERTY:daw_juce,INCLUDE_DIRECTORIES>)

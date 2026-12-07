@@ -33,6 +33,12 @@ public:
     // Sends a change message after the graph has followed a change of device.
     [[nodiscard]] juce::ChangeBroadcaster& deviceChanges();
 
+    // Whether hardware input `input` feeds hardware output `output`.
+    [[nodiscard]] bool isConnected(int input, int output) const;
+    // Connects or disconnects hardware input `input` and hardware output `output` and commits at
+    // once.
+    [[nodiscard]] GraphResult setConnected(int input, int output, bool connected);
+
     // One name per channel of the hardware nodes: every physical channel of the current device, up
     // to channelLimit. Not const because JUCE's device doesn't mark its getters const.
     [[nodiscard]] juce::StringArray inputNames();

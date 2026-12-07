@@ -22,6 +22,7 @@ include(CompilerWarnings)
 include(JuceLibrary)
 
 add_subdirectory(src/engine)
+add_subdirectory(src/platform)
 add_subdirectory(src/app)
 
 enable_testing()

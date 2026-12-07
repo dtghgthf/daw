@@ -68,6 +68,10 @@ GraphResult Graph::connect(OutputChannel source, InputChannel destination) {
     return GraphResult::ok;
 }
 
+bool Graph::isConnected(OutputChannel source, InputChannel destination) const {
+    return edited.connections.contains({.source = source, .destination = destination});
+}
+
 GraphResult Graph::disconnect(OutputChannel source, InputChannel destination) {
     const Connection connection{.source = source, .destination = destination};
     if (edited.connections.erase(connection) == 0)

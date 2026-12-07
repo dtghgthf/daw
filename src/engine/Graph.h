@@ -63,6 +63,8 @@ public:
     [[nodiscard]] GraphResult removeNode(NodeId node);
 
     [[nodiscard]] GraphResult connect(OutputChannel source, InputChannel destination);
+    // Whether the edits so far connect source to destination.
+    [[nodiscard]] bool isConnected(OutputChannel source, InputChannel destination) const;
     [[nodiscard]] GraphResult disconnect(OutputChannel source, InputChannel destination);
 
     // Checks the edits since the last commit and hands the result to the audio thread. If the

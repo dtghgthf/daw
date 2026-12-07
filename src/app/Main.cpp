@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "app/AudioEngine.h"
+#include "app/ConfigFile.h"
+#include "app/Language.h"
+#include "app/MainWindow.h"
+#include "app/Theme.h"
+#include "platform/ShippedFiles.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <memory>
+
+namespace daw {
+
+namespace {
+
+// JUCE's dark colour scheme with the theme's background and accent colour in place of JUCE's own.
+juce::LookAndFeel_V4::ColourScheme colourScheme(const Theme& theme) {
+    using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
+    juce::LookAndFeel_V4::ColourScheme scheme = juce::LookAndFeel_V4::getDarkColourScheme();
+    scheme.setUIColour(UIColour::windowBackground, theme.background);
+    scheme.setUIColour(UIColour::menuBackground, theme.background);
+    scheme.setUIColour(UIColour::defaultFill, theme.accent);
+    scheme.setUIColour(UIColour::highlightedFill, theme.accent);
+    scheme.setUIColour(UIColour::highlightedText, theme.textOnAccent);
+    return scheme;
+}
+
+class Application final : public juce::JUCEApplication {
+public:
+    const juce::String getApplicationName() override { return JUCE_APPLICATION_NAME_STRING; }
+    const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
+
+    void initialise([[maybe_unused]] const juce::String& commandLine) override {
+        juce::StringArray problems;
+        const juce::File config = shippedConfigFolder();
+
+        const juce::File languageFile = config.getChildFile("languages/en.json");
+        if (const ConfigError error = language.load(languageFile);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, languageFile, error));
+        }
+        // setCurrentMappings takes ownership.
+        juce::LocalisedStrings::setCurrentMappings(
+            std::make_unique<juce::LocalisedStrings>(language.juceTranslations(), false).release());
+
+        // Until a theme file is loaded, JUCE's own colours apply.
+        using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
+        const juce::LookAndFeel_V4::ColourScheme jucesScheme =
+            juce::LookAndFeel_V4::getDarkColourScheme();
+        theme = {.background = jucesScheme.getUIColour(UIColour::windowBackground),
+                 .accent = jucesScheme.getUIColour(UIColour::defaultFill),
+                 .textOnAccent = jucesScheme.getUIColour(UIColour::highlightedText)};
+        const juce::File themeFile = config.getChildFile("themes/default.json");
+        if (const ConfigError error = loadTheme(themeFile, theme);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, themeFile, error));
+        }
+        lookAndFeel.setColourScheme(colourScheme(theme));
+        juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
+
+        engine = std::make_unique<AudioEngine>();
+        if (const juce::String error = engine->openDefaultDevice(); error.isNotEmpty())
+            problems.add(language.text("device.openFailed").replace("{detail}", error));
+
+        window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme);
+
+        if (!problems.isEmpty()) {
+            juce::NativeMessageBox::showForOptionsAsync(
+                juce::MessageBoxOptions()
+                    .withIconType(juce::MessageBoxIconType::WarningIcon)
+                    .withTitle(getApplicationName())
+                    .withMessage(problems.joinIntoString("\n\n"))
+                    .withButton(language.text("message.close"), 0),
+                nullptr);
+        }
+    }
+
+    void shutdown() override {
+        window = nullptr;
+        engine = nullptr;
+        juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+        juce::LocalisedStrings::setCurrentMappings(nullptr);
+    }
+
+    void systemRequestedQuit() override { quit(); }
+
+private:
+    Language language;
+    Theme theme;
+    juce::LookAndFeel_V4 lookAndFeel;
+    std::unique_ptr<AudioEngine> engine;
+    std::unique_ptr<MainWindow> window;
+};
+
+} // namespace
+} // namespace daw
+
+START_JUCE_APPLICATION(daw::Application)

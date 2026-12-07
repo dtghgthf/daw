@@ -179,6 +179,21 @@ TEST_CASE("A rejected commit discards changed settings too", "[engine][graph]") 
                         {.node = graph.hardwareOutputNode(), .channel = 1}) == GraphResult::ok);
 }
 
+TEST_CASE("The graph tells whether two channels are connected", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const OutputChannel source{.node = graph.hardwareInputNode(), .channel = 0};
+    const InputChannel destination{.node = graph.hardwareOutputNode(), .channel = 1};
+    CHECK_FALSE(graph.isConnected(source, destination));
+
+    requireConnection(graph, source, destination);
+    CHECK(graph.isConnected(source, destination));
+    CHECK_FALSE(graph.isConnected(source, {.node = destination.node, .channel = 0}));
+
+    REQUIRE(graph.disconnect(source, destination) == GraphResult::ok);
+    CHECK_FALSE(graph.isConnected(source, destination));
+}
+
 TEST_CASE("Disconnecting needs an existing connection", "[engine][graph]") {
     GraphRenderer renderer;
     Graph graph(stereo, renderer);

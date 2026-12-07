@@ -149,7 +149,8 @@ Dependencies between modules point one way only.
 - `src/engine`: the audio engine, a static library without any GUI dependency, so that it can be
   tested offline and run headless.
 - `src/platform/<os>`: everything that differs between operating systems, behind platform-neutral
-  interfaces. No code outside this folder is platform-specific.
+  interfaces whose headers are in `src/platform`. No code outside `src/platform/<os>` is
+  platform-specific.
 - `src/app`: the application and its user interface. Depends on engine and platform.
 
 These folders are created with the first code that belongs in them.
@@ -160,10 +161,12 @@ One line per existing target. Add a line whenever a target is added.
 
 | Target | Purpose | Depends on |
 |---|---|---|
-| `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_graphics` | JUCE |
+| `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections, processing order, render plans and their handover to the audio thread | nothing but the standard library |
-| `daw_app` | The application without `main()`: config files, language files and the audio device | `daw_engine`, `daw_juce` |
+| `daw_platform` | Platform layer: where the shipped config files are | `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
+| `daw` | The application bundle with `main()` and the shipped config files | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms
