@@ -13,9 +13,9 @@ claim from that session on trust.
 ## Rules you check against
 
 Read these completely before you start: CLAUDE.md, docs/architecture.md, docs/realtime-rules.md,
-docs/code-style.md, docs/workflow.md and docs/style-guide.md. The definition of done in
-docs/workflow.md is your checklist. The documents are the standard, not your own taste. Where they
-say nothing, you may raise a point as a question, never as a finding.
+docs/code-style.md, docs/workflow.md, docs/style-guide.md and docs/roadmap.md. The definition of
+done in docs/workflow.md is your checklist. The documents are the standard, not your own taste.
+Where they say nothing, you may raise a point as a question, never as a finding.
 
 ## Limits
 
