@@ -21,5 +21,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/external/Catch2/extra
 include(CompilerWarnings)
 include(JuceLibrary)
 
+add_subdirectory(src/engine)
+
 enable_testing()
 add_subdirectory(tests)

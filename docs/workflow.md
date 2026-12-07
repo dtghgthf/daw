@@ -89,7 +89,7 @@ A separate review agent will use this list for its quality check.
 ## Git
 
 - Commit messages: `area: imperative summary`, for example `build: add sanitizer presets`.
-  Current areas: `repo`, `deps`, `build`, `tooling`, `tests`, `docs`.
+  Current areas: `repo`, `deps`, `build`, `tooling`, `engine`, `tests`, `docs`.
 - Every commit builds and passes the tests on its own.
 
 ### Updating a dependency

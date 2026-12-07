@@ -70,7 +70,8 @@ One line per existing target. Add a line whenever a target is added.
 |---|---|---|
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_formats` | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
-| `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_juce`, Catch2 |
+| `daw_engine` | The audio graph: nodes, connections, processing order | nothing but the standard library |
+| `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms
 
