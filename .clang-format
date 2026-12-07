@@ -1,0 +1,18 @@
+BasedOnStyle: LLVM
+Standard: c++20
+IndentWidth: 4
+ColumnLimit: 100
+AccessModifierOffset: -4
+PointerAlignment: Left
+InsertNewlineAtEOF: true
+IncludeBlocks: Regroup
+# The file's own header comes first automatically. Then: project, JUCE, other libraries, standard.
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<juce_'
+    Priority: 2
+  - Regex: '^<.+\.(h|hpp)>'
+    Priority: 3
+  - Regex: '^<'
+    Priority: 4
