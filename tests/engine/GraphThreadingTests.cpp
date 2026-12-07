@@ -56,4 +56,40 @@ TEST_CASE("The graph can change while the audio thread renders", "[engine][threa
     CHECK(destructions == numChanges);
 }
 
+// Meant for the tsan and asan presets, like the test above.
+TEST_CASE("The settings can change while the audio thread renders", "[engine][threads]") {
+    constexpr int numChanges = 2000;
+    constexpr int blockSize = 64;
+    constexpr GraphSettings mono{.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 16};
+    constexpr GraphSettings stereo{
+        .hardwareInputs = 2, .hardwareOutputs = 2, .maxBlockSize = blockSize};
+
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    for (int channel = 0; channel < 2; ++channel) {
+        requireConnection(graph, {.node = graph.hardwareInputNode(), .channel = channel},
+                          {.node = graph.hardwareOutputNode(), .channel = channel});
+    }
+    REQUIRE(graph.commit() == GraphResult::ok);
+    std::atomic<bool> stop{false};
+
+    std::thread audioThread([&renderer, &stop] {
+        std::array<std::array<float, blockSize>, 2> inputs{};
+        std::array<std::array<float, blockSize>, 2> outputs{};
+        const std::array<const float*, 2> inputPointers{inputs[0].data(), inputs[1].data()};
+        const std::array<float*, 2> outputPointers{outputs[0].data(), outputs[1].data()};
+
+        while (!stop.load())
+            renderer.process(inputPointers, outputPointers, blockSize);
+    });
+
+    for (int change = 0; change < numChanges; ++change) {
+        graph.changeSettings(change % 2 == 0 ? mono : stereo);
+        REQUIRE(graph.commit() == GraphResult::ok);
+    }
+
+    stop = true;
+    audioThread.join();
+}
+
 } // namespace daw::test

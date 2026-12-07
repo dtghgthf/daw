@@ -14,11 +14,19 @@ namespace daw {
 
 namespace {
 
+// Only hardware channels can be missing: the channel counts of other nodes never change.
+bool channelsExist(const GraphModel& model, const Connection& connection) {
+    return connection.source.channel < model.nodes.at(connection.source.node).numOutputs &&
+           connection.destination.channel < model.nodes.at(connection.destination.node).numInputs;
+}
+
 // The sources of every connected input channel, in the order of GraphModel::connections.
 std::map<InputChannel, std::vector<OutputChannel>> sourcesByInput(const GraphModel& model) {
     std::map<InputChannel, std::vector<OutputChannel>> sources;
-    for (const Connection& connection : model.connections)
-        sources[connection.destination].push_back(connection.source);
+    for (const Connection& connection : model.connections) {
+        if (channelsExist(model, connection))
+            sources[connection.destination].push_back(connection.source);
+    }
     return sources;
 }
 
@@ -37,9 +45,8 @@ std::size_t countBuffers(const GraphModel& model,
 
 } // namespace
 
-RenderPlan::RenderPlan(const GraphModel& model, std::span<const NodeId> order,
-                       int maxSamplesPerBlock)
-    : maxBlockSize(maxSamplesPerBlock) {
+RenderPlan::RenderPlan(const GraphModel& model, std::span<const NodeId> order)
+    : maxBlockSize(model.maxBlockSize) {
     const auto sourcesOf = sourcesByInput(model);
     memory.assign(countBuffers(model, sourcesOf) * static_cast<std::size_t>(maxBlockSize), 0.0f);
 

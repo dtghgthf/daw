@@ -124,6 +124,24 @@ TEST_CASE("A maximum block size above the limit is lowered to it", "[engine][ren
     CHECK(calls == 2);
 }
 
+TEST_CASE("A changed maximum block size takes effect with commit", "[engine][render]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    int calls = 0;
+    (void)graph.addNode(std::make_unique<ProcessCountingNode>(calls));
+    REQUIRE(graph.commit() == GraphResult::ok);
+    constexpr std::array blocksOf200{200};
+    const auto input = makeTestSignal(2, 200);
+
+    (void)renderInBlocks(renderer, input, 2, blocksOf200);
+    CHECK(calls == 1);
+
+    graph.changeSettings({.hardwareInputs = 2, .hardwareOutputs = 2, .maxBlockSize = 100});
+    REQUIRE(graph.commit() == GraphResult::ok);
+    (void)renderInBlocks(renderer, input, 2, blocksOf200);
+    CHECK(calls == 3);
+}
+
 TEST_CASE("An input without a connection is silent", "[engine][render]") {
     GraphRenderer renderer;
     Graph graph(stereo, renderer);

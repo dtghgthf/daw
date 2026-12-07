@@ -51,6 +51,11 @@ public:
     [[nodiscard]] NodeId hardwareInputNode() const;
     [[nodiscard]] NodeId hardwareOutputNode() const;
 
+    // Changes the channel counts of the hardware nodes and the maximum block size, for example
+    // after a change of audio device. Connections to hardware channels that no longer exist stay
+    // and are silent until the channel exists again.
+    void changeSettings(const GraphSettings& settings);
+
     // node must not be empty. Its id is valid once commit() succeeds.
     NodeId addNode(std::unique_ptr<Node> node);
 
@@ -68,7 +73,6 @@ private:
     [[nodiscard]] GraphResult checkChannels(OutputChannel source, InputChannel destination) const;
 
     GraphRenderer* renderer;
-    int maxBlockSize;
     std::uint64_t nextId = 1;
     GraphModel committed;
     GraphModel edited;

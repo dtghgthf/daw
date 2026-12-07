@@ -43,6 +43,7 @@ std::unique_ptr<RenderPlan> planWithGain(float gain) {
     GraphModel model;
     model.hardwareInput = NodeId{1};
     model.hardwareOutput = NodeId{2};
+    model.maxBlockSize = numSamples;
     const NodeId gainNode{3};
     model.nodes[model.hardwareInput] = {.numInputs = 0, .numOutputs = 1, .processor = nullptr};
     model.nodes[model.hardwareOutput] = {.numInputs = 1, .numOutputs = 0, .processor = nullptr};
@@ -57,7 +58,7 @@ std::unique_ptr<RenderPlan> planWithGain(float gain) {
 
     std::unique_ptr<RenderPlan> plan;
     if (const auto order = processingOrder(model))
-        plan = std::make_unique<RenderPlan>(model, *order, numSamples);
+        plan = std::make_unique<RenderPlan>(model, *order);
     REQUIRE(plan != nullptr);
     return plan;
 }

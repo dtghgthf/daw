@@ -100,6 +100,85 @@ TEST_CASE("Channel counts above the limit are lowered to it", "[engine][graph]")
           GraphResult::channelOutOfRange);
 }
 
+TEST_CASE("Changed settings take effect with commit", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    CHECK(graph.connect({.node = in, .channel = 2}, {.node = out, .channel = 2}) ==
+          GraphResult::channelOutOfRange);
+
+    graph.changeSettings({.hardwareInputs = 3, .hardwareOutputs = 3, .maxBlockSize = 64});
+    requireConnection(graph, {.node = in, .channel = 2}, {.node = out, .channel = 2});
+    const auto input = makeTestSignal(3, numSamples);
+    juce::AudioBuffer<float> silence(3, numSamples);
+    silence.clear();
+    checkAudio(silence, renderInBlocks(renderer, input, 3, blockSizes));
+
+    REQUIRE(graph.commit() == GraphResult::ok);
+    juce::AudioBuffer<float> expected(silence);
+    expected.copyFrom(2, 0, input, 2, 0, numSamples);
+    checkAudio(expected, renderInBlocks(renderer, input, 3, blockSizes));
+}
+
+TEST_CASE("A connection to a missing hardware channel is silent until the channel is back",
+          "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 1});
+    const auto input = makeTestSignal(2, numSamples);
+
+    SECTION("Missing source") {
+        graph.changeSettings({.hardwareInputs = 1, .hardwareOutputs = 2, .maxBlockSize = 64});
+    }
+    SECTION("Missing destination") {
+        graph.changeSettings({.hardwareInputs = 2, .hardwareOutputs = 1, .maxBlockSize = 64});
+    }
+    REQUIRE(graph.commit() == GraphResult::ok);
+    checkAudio(firstInputOnFirstOutput(input), renderInBlocks(renderer, input, 2, blockSizes));
+    CHECK(graph.connect({.node = in, .channel = 1}, {.node = out, .channel = 1}) ==
+          GraphResult::channelOutOfRange);
+
+    graph.changeSettings(stereo);
+    REQUIRE(graph.commit() == GraphResult::ok);
+    checkAudio(input, renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("A connection to a missing hardware channel can be removed", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    requireConnection(graph, {.node = in, .channel = 0}, {.node = out, .channel = 0});
+    requireConnection(graph, {.node = in, .channel = 1}, {.node = out, .channel = 1});
+    graph.changeSettings({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 64});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    CHECK(graph.disconnect({.node = in, .channel = 1}, {.node = out, .channel = 1}) ==
+          GraphResult::ok);
+    graph.changeSettings(stereo);
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    const auto input = makeTestSignal(2, numSamples);
+    checkAudio(firstInputOnFirstOutput(input), renderInBlocks(renderer, input, 2, blockSizes));
+}
+
+TEST_CASE("A rejected commit discards changed settings too", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    graph.changeSettings({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 64});
+    const NodeId gain = graph.addNode(std::make_unique<GainNode>(1, 1.0f));
+    requireConnection(graph, {.node = gain, .channel = 0}, {.node = gain, .channel = 0});
+
+    REQUIRE(graph.commit() == GraphResult::cycle);
+
+    CHECK(graph.connect({.node = graph.hardwareInputNode(), .channel = 1},
+                        {.node = graph.hardwareOutputNode(), .channel = 1}) == GraphResult::ok);
+}
+
 TEST_CASE("Disconnecting needs an existing connection", "[engine][graph]") {
     GraphRenderer renderer;
     Graph graph(stereo, renderer);

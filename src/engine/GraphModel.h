@@ -49,7 +49,9 @@ struct GraphNode {
     std::shared_ptr<Node> processor;
 };
 
-// The graph as plain data. Connections only refer to nodes and channels that exist.
+// The graph as plain data. Connections only refer to nodes that exist, and to channels that exist
+// except on the hardware nodes: a connection to a hardware channel the device doesn't have stays
+// in the model and is silent until the channel exists again.
 struct GraphModel {
     // Its output channels are the hardware inputs.
     NodeId hardwareInput;
@@ -59,6 +61,8 @@ struct GraphModel {
     // Ordered by source first, so that the sources of an input channel are always summed in the
     // same order, however the connections were made.
     std::set<Connection> connections;
+    // The longest block the render plan prepares buffers for, at least 1.
+    int maxBlockSize = 1;
 };
 
 } // namespace daw

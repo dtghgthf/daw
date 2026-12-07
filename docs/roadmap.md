@@ -26,10 +26,8 @@ Each point says when it has to be solved at the latest, where that is known.
   `process()`. With the application.
 - Retired plans, and removed nodes with them, are deleted only at the next commit. The application
   needs a timer on the control thread that calls `collectRetiredPlans()`. With the application.
-- `Graph` takes the hardware channel counts and the maximum block size only when it is
-  constructed, so a change of audio device needs a way to change them. The renderer has to outlive
-  the graph, and the audio callback has to stop before the renderer is deleted. With the
-  application.
+- The renderer has to outlive the graph, and the audio callback has to stop before the renderer
+  is deleted. With the application.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.

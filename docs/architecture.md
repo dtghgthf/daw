@@ -25,6 +25,10 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 - The hardware inputs are the output channels of the hardware input node, and the hardware outputs
   are the input channels of the hardware output node. Both nodes always exist and can't be
   removed. They have no `Node` object: the render plan copies their audio from and to the device.
+- The channel counts of the hardware nodes follow the audio device. A connection to a hardware
+  channel the device doesn't have stays in the graph and is silent until the channel exists
+  again, so that a short change of device or a failing interface doesn't lose the routing. New
+  connections can only be made to channels that exist.
 - Node ids are integers, unique within a project and never reused, so that automation and saved
   projects can refer to a node across sessions.
 - Cycles are rejected: no node receives its own output, directly or through other nodes.
@@ -35,8 +39,10 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 ### Editing
 
 - All edits run on one control thread. They are collected and take effect together with
-  `commit()`, in the same audio block. A commit checks the result as a whole. If the result is
-  invalid, all edits since the last commit are discarded and the last valid graph keeps playing.
+  `commit()`, in the same audio block. A change of the hardware channel counts or of the maximum
+  block size (`changeSettings`) is an edit like any other. A commit checks the result as a whole.
+  If the result is invalid, all edits since the last commit are discarded and the last valid graph
+  keeps playing.
 - Errors are returned as codes (`GraphResult`), never as text. The application turns them into
   text from the language files.
 - Channel counts and the maximum block size come from the audio device and from plugins. Values

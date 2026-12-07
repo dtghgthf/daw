@@ -16,24 +16,26 @@
 namespace daw {
 
 Graph::Graph(const GraphSettings& settings, GraphRenderer& graphRenderer)
-    : renderer(&graphRenderer),
-      maxBlockSize(std::clamp(settings.maxBlockSize, 1, blockSizeLimit)) {
+    : renderer(&graphRenderer) {
     edited.hardwareInput = NodeId{nextId++};
     edited.hardwareOutput = NodeId{nextId++};
-    edited.nodes[edited.hardwareInput] = {
-        .numInputs = 0,
-        .numOutputs = std::clamp(settings.hardwareInputs, 0, channelLimit),
-        .processor = nullptr};
-    edited.nodes[edited.hardwareOutput] = {
-        .numInputs = std::clamp(settings.hardwareOutputs, 0, channelLimit),
-        .numOutputs = 0,
-        .processor = nullptr};
+    edited.nodes[edited.hardwareInput] = {.numInputs = 0, .numOutputs = 0, .processor = nullptr};
+    edited.nodes[edited.hardwareOutput] = {.numInputs = 0, .numOutputs = 0, .processor = nullptr};
+    changeSettings(settings);
     committed = edited;
 }
 
 NodeId Graph::hardwareInputNode() const { return committed.hardwareInput; }
 
 NodeId Graph::hardwareOutputNode() const { return committed.hardwareOutput; }
+
+void Graph::changeSettings(const GraphSettings& settings) {
+    edited.nodes.at(edited.hardwareInput).numOutputs =
+        std::clamp(settings.hardwareInputs, 0, channelLimit);
+    edited.nodes.at(edited.hardwareOutput).numInputs =
+        std::clamp(settings.hardwareOutputs, 0, channelLimit);
+    edited.maxBlockSize = std::clamp(settings.maxBlockSize, 1, blockSizeLimit);
+}
 
 NodeId Graph::addNode(std::unique_ptr<Node> node) {
     const NodeId id{nextId++};
@@ -82,7 +84,7 @@ GraphResult Graph::commit() {
     }
 
     // Collecting after submit() lets the new plan go live in the next block (see GraphRenderer).
-    renderer->submit(std::make_unique<RenderPlan>(edited, *order, maxBlockSize));
+    renderer->submit(std::make_unique<RenderPlan>(edited, *order));
     renderer->collectRetiredPlans();
     committed = edited;
     return GraphResult::ok;

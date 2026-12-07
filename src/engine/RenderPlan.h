@@ -18,16 +18,17 @@ class Node;
 //
 // Every output channel has a buffer of its own. An input channel with one connection reads the
 // source's buffer directly; one with several connections gets a buffer of its own that holds their
-// sum; one without a connection reads silence.
+// sum; one without a connection reads silence. Connections to hardware channels the device doesn't
+// have are left out.
 class RenderPlan {
 public:
-    // order comes from processingOrder(model). maxSamplesPerBlock is at least 1.
-    RenderPlan(const GraphModel& model, std::span<const NodeId> order, int maxSamplesPerBlock);
+    // order comes from processingOrder(model).
+    RenderPlan(const GraphModel& model, std::span<const NodeId> order);
 
-    // Runs on the audio thread. Blocks longer than maxSamplesPerBlock are rendered in parts. If the
-    // device has more channels than the hardware nodes, the extra inputs are ignored and the extra
-    // outputs are cleared; if it has fewer, the missing inputs are silent. A null input is silent,
-    // and a null output is skipped.
+    // Runs on the audio thread. Blocks longer than the model's maxBlockSize are rendered in parts.
+    // If the device has more channels than the hardware nodes, the extra inputs are ignored and the
+    // extra outputs are cleared; if it has fewer, the missing inputs are silent. A null input is
+    // silent, and a null output is skipped.
     void render(std::span<const float* const> hardwareInputs,
                 std::span<float* const> hardwareOutputs, int numSamples) noexcept
         [[clang::nonblocking]];
