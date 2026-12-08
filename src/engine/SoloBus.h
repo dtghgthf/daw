@@ -58,7 +58,8 @@ public:
     // Unsoloing a strip that isn't soloed changes nothing.
     [[nodiscard]] GraphResult unsolo(NodeId stripNode);
     // A strip removed from the graph is no longer soloed. Removing the last soloed strip leaves
-    // the bus silent instead of playing the main mix, so a strip is unsoloed before it is removed.
+    // the bus silent instead of playing the main mix until clear() or the next solo and unsolo, so
+    // a strip is unsoloed before it is removed.
     [[nodiscard]] bool isSoloed(NodeId stripNode) const;
     // Whether any strip is soloed.
     [[nodiscard]] bool hasSolo() const;
@@ -87,6 +88,8 @@ private:
     [[nodiscard]] bool othersSoloed(NodeId stripNode) const;
     // Connects or disconnects the main mix, if there is one. Doesn't commit.
     [[nodiscard]] GraphResult connectMainMix(bool connected);
+    // Whether both sides of the main mix feed the bus, or there is no main mix.
+    [[nodiscard]] bool playsMainMix() const;
     [[nodiscard]] GraphResult connect(NodeId stripNode, const std::array<int, 2>& sourceChannels);
     [[nodiscard]] GraphResult disconnect(NodeId stripNode,
                                          const std::array<int, 2>& sourceChannels);

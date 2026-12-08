@@ -79,7 +79,7 @@ private:
     // The top of a row, below the labels of its group and the groups before it.
     [[nodiscard]] int rowTop(int index) const;
     [[nodiscard]] juce::Rectangle<int> cellBounds(Cell cell) const;
-    // A cell with input and output -1 if position isn't on a cell.
+    // A cell with row and output -1 if position isn't on a cell.
     [[nodiscard]] Cell cellAt(juce::Point<int> position) const;
 
     AudioEngine* engine;

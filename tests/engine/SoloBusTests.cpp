@@ -226,6 +226,28 @@ TEST_CASE("The first solo replaces the main mix and the last unsolo brings it ba
     CHECK(playsMainMix(scene));
 }
 
+TEST_CASE("After the last soloed strip was removed, solos and clearing work again",
+          "[engine][solo]") {
+    MainMixScene scene;
+    playMainMix(scene);
+    REQUIRE(scene.soloBus.solo(scene.monoNode, *scene.mono) == GraphResult::ok);
+    REQUIRE(scene.graph.removeNode(scene.monoNode) == GraphResult::ok);
+    REQUIRE(scene.graph.commit() == GraphResult::ok);
+    CHECK(!feedsAnyMainMix(scene));
+
+    SECTION("The next solo and unsolo bring the main mix back") {
+        REQUIRE(scene.soloBus.solo(scene.stereoNode, *scene.stereo) == GraphResult::ok);
+        CHECK(scene.soloBus.isSoloed(scene.stereoNode));
+        REQUIRE(scene.soloBus.unsolo(scene.stereoNode) == GraphResult::ok);
+        CHECK(playsMainMix(scene));
+    }
+
+    SECTION("Clearing brings the main mix back") {
+        REQUIRE(scene.soloBus.clear() == GraphResult::ok);
+        CHECK(playsMainMix(scene));
+    }
+}
+
 TEST_CASE("Clearing unsolos every strip in one commit", "[engine][solo]") {
     MainMixScene scene;
     playMainMix(scene);

@@ -56,9 +56,10 @@ Each point says when it has to be solved at the latest, where that is known.
 - The shortcuts page only lists the keys; they can't be changed in the application yet, and there
   is no page for choosing config files. With the config system.
 - `SoloBus` leaves the bus silent if the last soloed strip is removed from the graph without being
-  unsoloed first. `Mixer` unsolos a track before it removes it, so the mixer isn't affected, but
-  another user of `SoloBus` would have to do the same. Nothing decides yet whether `SoloBus` should
-  handle it itself. With the next user of the solo bus.
+  unsoloed first, until the solos are cleared or the next solo ends. `Mixer` unsolos a track
+  before it removes it, so the mixer isn't affected, but another user of `SoloBus` would have to
+  do the same. Nothing decides yet whether `SoloBus` should handle it itself. With the next user
+  of the solo bus.
 - The device settings show sample rates and block sizes in the text typeface, though the style
   guide asks for the value typeface for every value. `ThemeLook` gives every combo box the text
   typeface, and JUCE asks the look for one font for every popup menu. With the next work on the

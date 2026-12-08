@@ -108,7 +108,7 @@ bool SoloBus::othersSoloed(NodeId stripNode) const {
 
 GraphResult SoloBus::clear() {
     std::erase_if(soloed, [this](const auto& entry) { return !isSoloed(entry.first); });
-    if (soloed.empty())
+    if (soloed.empty() && playsMainMix())
         return GraphResult::ok;
 
     for (const auto& [stripNode, taps] : soloed) {
@@ -152,8 +152,30 @@ GraphResult SoloBus::playMainMix(NodeId mainNode, const ChannelStrip& mainStrip)
 GraphResult SoloBus::connectMainMix(bool connected) {
     if (!mainMix)
         return GraphResult::ok;
-    return connected ? connect(mainMix->node, mainMix->channels)
-                     : disconnect(mainMix->node, mainMix->channels);
+    // A side may already be as asked, as after the last soloed strip was removed from the graph.
+    for (std::size_t side = 0; side < mainMix->channels.size(); ++side) {
+        const OutputChannel source{.node = mainMix->node, .channel = mainMix->channels.at(side)};
+        const InputChannel destination{.node = busNode, .channel = static_cast<int>(side)};
+        if (graph->isConnected(source, destination) == connected)
+            continue;
+        if (const GraphResult result = connected ? graph->connect(source, destination)
+                                                 : graph->disconnect(source, destination);
+            result != GraphResult::ok) {
+            return result;
+        }
+    }
+    return GraphResult::ok;
+}
+
+bool SoloBus::playsMainMix() const {
+    if (!mainMix)
+        return true;
+    for (std::size_t side = 0; side < mainMix->channels.size(); ++side) {
+        if (!graph->isConnected({.node = mainMix->node, .channel = mainMix->channels.at(side)},
+                                {.node = busNode, .channel = static_cast<int>(side)}))
+            return false;
+    }
+    return true;
 }
 
 bool SoloBus::isSoloed(NodeId stripNode) const {
