@@ -123,7 +123,7 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   report every such stop. A message tells the user when a device is lost and when it runs again.
 - The same timer collects retired plans, so that removed nodes are deleted even when no commit
   follows.
-- The settings window, opened with Settings… in the application menu, shows the device type if
+- The settings window, opened with Settings… (⌘,) in the application menu, shows the device type if
   there is more than one, the input and output device, sample rate, block size and one switch per
   channel. Every change opens the device again at once.
 - JUCE's CoreAudio device locks in its audio callback only with a try-lock that never waits. It

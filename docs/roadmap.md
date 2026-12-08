@@ -48,9 +48,10 @@ Each point says when it has to be solved at the latest, where that is known.
 
 ### Application
 
-- Settings… has no shortcut. macOS expects ⌘, there, but JUCE sets shortcuts in the native
-  menu only through its `ApplicationCommandManager`, and nothing decides yet how the application's
-  actions and their shortcuts are built. With the first action that needs a shortcut.
+- The shortcut ⌘, for Settings… is set in code in the platform layer, because JUCE sets
+  shortcuts in the native menu only through its `ApplicationCommandManager`. No config file holds
+  shortcuts yet, and nothing decides yet how the application's actions and their shortcuts are
+  built. Before a second shortcut is added.
 - The device settings show sample rates and block sizes in the text typeface, though the style
   guide asks for the value typeface for every value. `ThemeLook` gives every combo box the text
   typeface, and JUCE asks the look for one font for every popup menu. With the next work on the
@@ -97,11 +98,13 @@ Each point says when it has to be solved at the latest, where that is known.
 - `AudioEngine` and the device settings are tested with a test device only. How the CoreAudio
   device behaves when it is unplugged, when the system changes its sample rate and when it can't
   start again can only be checked by hand with a real interface, and the owner hasn't done it yet.
-  Before the first live use.
+  Neither has anyone tried ⌘, for Settings… in the running application. Before the first
+  live use.
 
 ### Tests and tooling
 - The Stop hook runs clang-tidy only on `.cpp` files. A changed header without a `.cpp` file of
-  the same name, such as `src/engine/SampleOperations.h`, isn't checked.
+  the same name, such as `src/engine/SampleOperations.h`, isn't checked, and neither are
+  Objective-C++ files such as `src/platform/macos/MenuBar.mm`.
 - The Stop hook and the plain workflow command don't unset `DAW_UPDATE_REFERENCES`. If it is set
   in the environment, the tests overwrite the references instead of comparing.
 - The test presets have no timeout, so a hanging test blocks the whole run.

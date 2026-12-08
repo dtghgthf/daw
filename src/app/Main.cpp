@@ -63,7 +63,7 @@ public:
             applyTheme();
             menu->setCurrentTheme(startTheme);
         }
-        setMenuBar(menu.get(), menu->applicationMenu());
+        setMenuBar(menu.get(), menu->applicationMenu(), MainMenu::settingsItem);
 
         // Until an engine config file is loaded, levels switch without a ramp.
         EngineConfig engineConfig;
@@ -92,7 +92,7 @@ public:
     }
 
     void shutdown() override {
-        setMenuBar(nullptr, {});
+        setMenuBar(nullptr, {}, MainMenu::settingsItem);
         settingsWindow = nullptr;
         window = nullptr;
         engine = nullptr;

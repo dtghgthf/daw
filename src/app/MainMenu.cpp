@@ -8,9 +8,7 @@ namespace daw {
 
 namespace {
 
-// Item ids start at 1, because 0 means that nothing was chosen.
-constexpr int settingsItem = 1;
-constexpr int firstThemeItem = 2;
+constexpr int firstThemeItem = MainMenu::settingsItem + 1;
 
 } // namespace
 

@@ -22,6 +22,9 @@ public:
 
     void setCurrentTheme(const juce::File& file);
 
+    // Item ids start at 1, because 0 means that nothing was chosen.
+    static constexpr int settingsItem = 1;
+
     // The items of the application menu, which the platform shows in its own place.
     [[nodiscard]] juce::PopupMenu applicationMenu() const;
 
