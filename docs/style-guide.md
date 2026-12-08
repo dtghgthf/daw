@@ -127,10 +127,7 @@ principles and don't copy its appearance:
   guide; another shipped theme departs from it only where its description under Shipped themes
   says why.
 
-The design below was chosen in rounds of mockups in December 2026. Until the user interface
-is built from it, the development build uses JUCE's default look with colours from
-`config/themes/default.json`: the background of windows and menus is #1A2FBF, with JUCE's white
-text on it (9.5:1), and the accent colour is #FFFFFF, with black text and marks on it (21:1).
+The design below was chosen in rounds of mockups in December 2026.
 
 ### Type
 
@@ -145,7 +142,8 @@ text on it (9.5:1), and the accent colour is #FFFFFF, with black text and marks 
 - Space Grotesk weights: Regular (400) for text, Medium (500) for control and button labels,
   SemiBold (600) for headings and bus names. Necto Mono has one weight.
 - Short control labels next to a control ("PAN", "WIDTH") are drawn in uppercase with 6 %
-  letter-spacing. The language file keeps them in sentence case.
+  letter-spacing, and so are the group labels of the routing matrix and the section headers of
+  menus ("INPUTS"). The language file keeps them in sentence case.
 
 ### Colour
 
@@ -226,7 +224,8 @@ text on it (9.5:1), and the accent colour is #FFFFFF, with black text and marks 
 - Routing matrix: sources in rows, destinations in columns, both grouped. Cells are 24 px, and a
   connection is a filled 8 px square in the text colour. Row headers are 180 px wide, column
   headers 120 px high with the names reading upwards. The row and the column under the pointer are
-  highlighted.
+  highlighted. A right-click on a connection opens a fader for its level in a call-out, with the
+  taper, double-click and Shift of the channel strip's fader.
 - Menu: on the menu colour with an outline in the strong line colour, without shadow. The chosen
   option carries a small square.
 - Plugin chain: per plugin its name, preset, an on switch, an Edit button that opens the plugin's
@@ -302,10 +301,10 @@ outline, which as an outline needs 3:1.
   audio software), or a typeface that generated designs keep choosing (Anthropic's frontend design
   guidance names Space Grotesk). Such a choice needs a reason that wouldn't fit any other product.
 - Monospace or uppercase as a "technical" look. Monospace is for values, where equal widths have a
-  function. Uppercase with letter-spacing only for short control labels, never for running text.
+  function. Uppercase with letter-spacing only for short control labels and group labels, never
+  for running text.
 - Pure #000000 and #FFFFFF without a reason. Text and surfaces use slightly tinted tones. A theme
-  that uses pure values has its reason in the document that describes it or in its commit. The
-  development theme is exempt until the shipped themes replace it.
+  that uses pure values has its reason in the document that describes it or in its commit.
 - Everything centred. Text is left-aligned, numbers in columns right-aligned; only short single
   lines are centred.
 - The same spacing everywhere. Spacing comes from a fixed scale, and the more separate two groups

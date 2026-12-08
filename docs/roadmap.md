@@ -6,14 +6,7 @@ the git history.
 
 ## Next steps
 
-1. Build the design (style-guide.md, section Design) into the application, before the user
-   interface grows beyond the development build. Theme files in version 2 (architecture.md,
-   section Customisation) for Neutral dark, the default, and Console replace the development
-   theme. Space Grotesk, Necto Mono and Lucide ship with their licence texts and are listed under
-   Dependencies in architecture.md. The application draws its controls itself instead of using
-   JUCE's look, and the sizes that `RoutingMatrix` keeps in code move into the theme. Today JUCE's
-   control surfaces (#263238) stand out from the development background #1A2FBF only by 1.4:1.
-2. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
+1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI.
 
@@ -62,8 +55,6 @@ Each point says when it has to be solved at the latest, where that is known.
   double-click value and Shift divisor (such as which key fine-tunes or Alt-click) are values a
   user may want to change, but `config/controls/` doesn't hold them yet. With the meters, and
   with the first control that has another binding.
-- Console ships with the design, but nothing decides yet how it is reached before the config
-  system lets the user select a theme file. With the step that builds the design.
 - The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
   send can go above the fader's +6 dB, up to the +10 dB a connection level allows; whether a send
   lowered to −∞ removes its connection; whether one control sets both connections of a stereo send
@@ -72,20 +63,27 @@ Each point says when it has to be solved at the latest, where that is known.
   In-ear mixes usually need them taken before. With the first view that sets send levels.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
-  not checked. There is no latest time; it starts after the step that builds the design.
-- The routing matrix sets a connection's level with a fader of its own, linear from −60 to +10 dB,
-  and calls level 0 "silent", while the design has no level control in the matrix, a fader taper
-  ending at +6 dB and "−∞" for level 0. With the step that builds the design.
+  not checked. There is no latest time.
 - `MainWindow` keeps the width of the device settings and the first window size in code, and
   `RoutingMatrix` the height of its level fader. They aren't part of a theme, and nothing decides
   yet where they belong. With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
-  and theme files come only from the application bundle, and the user can't select others yet.
-  With the config system, which also decides where user files live.
+  and theme files come only from the application bundle, the user can't select other files yet,
+  and the theme chosen under View > Theme isn't saved. With the config system, which also decides
+  where user files live.
+- Keyboard focus isn't drawn. The style guide asks for a 1 px outline 2 px away from the control,
+  but JUCE draws its focus outline after a mouse click too, and the controls of its device
+  settings don't ask for one. With the first own control that takes keyboard focus.
+- The design's motion isn't built: the theme holds the curve "snap" and its durations, but
+  controls change state at once. With version 1.
 - The ramp length is read from `config/engine/default.json` at start only, and a change takes
   effect with the next change of device. With the config system.
 - `AudioEngine`, `RoutingMatrix` and `MainWindow` have no automated tests, because they need a
-  real audio device or a window. The owner tested them by hand with a real interface.
+  real audio device or a window. The owner tested them by hand with a real interface. The switch
+  of themes under View > Theme has none either, because it needs the running application, and
+  `ThemeLook` has one only for the fader's track: further tests would compare images with
+  reference images, which nothing decides yet. Both were checked with screenshots, and the popup
+  menu and the fader also with images drawn without a window.
 
 ### Tests and tooling
 
