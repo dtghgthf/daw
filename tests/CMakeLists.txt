@@ -9,6 +9,7 @@ add_executable(daw_tests
     app/DeviceSettingsTests.cpp
     app/EngineConfigTests.cpp
     app/FaderTests.cpp
+    app/IconsTests.cpp
     app/LanguageTests.cpp
     app/MainMenuTests.cpp
     app/MeterBallisticsTests.cpp
@@ -37,11 +38,12 @@ target_include_directories(daw_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(daw_tests PRIVATE daw_app daw_engine daw_juce daw_warnings
     Catch2::Catch2WithMain)
 
-# DAW_CONFIG_DIRECTORY and DAW_FONT_DIRECTORY let the tests check the shipped files. The other two
-# are used by defaultReferenceDirectories() in support/ReferenceAudio.cpp.
+# DAW_CONFIG_DIRECTORY, DAW_FONT_DIRECTORY and DAW_ICON_DIRECTORY let the tests check the shipped
+# files. The other two are used by defaultReferenceDirectories() in support/ReferenceAudio.cpp.
 target_compile_definitions(daw_tests PRIVATE
     "DAW_CONFIG_DIRECTORY=\"${PROJECT_SOURCE_DIR}/config\""
     "DAW_FONT_DIRECTORY=\"${PROJECT_SOURCE_DIR}/resources/fonts\""
+    "DAW_ICON_DIRECTORY=\"${PROJECT_SOURCE_DIR}/resources/icons\""
     "DAW_REFERENCE_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/references\""
     "DAW_RENDER_FAILURE_DIRECTORY=\"${CMAKE_CURRENT_BINARY_DIR}/render-failures\"")
 

@@ -14,4 +14,8 @@ namespace daw {
 // repository.
 [[nodiscard]] juce::File shippedFontFolder();
 
+// The folder with the icons that ship with the application, like `resources/icons/` in the
+// repository.
+[[nodiscard]] juce::File shippedIconFolder();
+
 } // namespace daw

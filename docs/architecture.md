@@ -299,3 +299,10 @@ design uses (style-guide.md, section Type).
 |---|---|---|---|
 | Space Grotesk | 2.000 | `resources/fonts/SpaceGrotesk-*.otf`: Regular, Medium, SemiBold | SIL OFL 1.1, `resources/fonts/OFL-SpaceGrotesk.txt` |
 | Necto Mono | 1.500 | `resources/fonts/NectoMono-Regular.otf` | SIL OFL 1.1, `resources/fonts/OFL-NectoMono.txt` |
+
+The icons are copied from Lucide into the repository as SVG files, only those the application
+uses, with the licence text (style-guide.md, section Icons).
+
+| Icon set | Version | Files | Licence |
+|---|---|---|---|
+| Lucide | 1.89.0 | `resources/icons/*.svg`: plus | ISC, with MIT for the icons derived from Feather, `resources/icons/LICENSE-Lucide.txt` |

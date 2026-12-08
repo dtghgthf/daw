@@ -11,6 +11,7 @@ add_library(daw_app STATIC
     DeviceSettings.cpp
     EngineConfig.cpp
     Fader.cpp
+    Icons.cpp
     Language.cpp
     MainMenu.cpp
     MainWindow.cpp
@@ -44,3 +45,4 @@ target_compile_definitions(daw PRIVATE
 target_link_libraries(daw PRIVATE daw_app daw_platform daw_warnings)
 juce_add_bundle_resources_directory(daw "${PROJECT_SOURCE_DIR}/config")
 juce_add_bundle_resources_directory(daw "${PROJECT_SOURCE_DIR}/resources/fonts")
+juce_add_bundle_resources_directory(daw "${PROJECT_SOURCE_DIR}/resources/icons")

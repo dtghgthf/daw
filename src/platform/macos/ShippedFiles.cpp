@@ -17,4 +17,6 @@ juce::File shippedConfigFolder() { return resourcesFolder().getChildFile("config
 
 juce::File shippedFontFolder() { return resourcesFolder().getChildFile("fonts"); }
 
+juce::File shippedIconFolder() { return resourcesFolder().getChildFile("icons"); }
+
 } // namespace daw

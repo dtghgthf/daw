@@ -5,6 +5,7 @@
 #include "app/ConfigFile.h"
 #include "app/ControlsConfig.h"
 #include "app/EngineConfig.h"
+#include "app/Icons.h"
 #include "app/Language.h"
 #include "app/MainMenu.h"
 #include "app/MainWindow.h"
@@ -47,6 +48,9 @@ public:
         for (const juce::File& file : typefaces.load(shippedFontFolder()))
             problems.add(
                 language.text("typeface.cannotLoad").replace("{file}", file.getFullPathName()));
+        for (const juce::File& file : icons.load(shippedIconFolder()))
+            problems.add(
+                language.text("icon.cannotLoad").replace("{file}", file.getFullPathName()));
 
         // Until a shortcuts config file is loaded, no action has a key.
         const juce::File shortcutsFile = config.getChildFile("shortcuts/default.json");
@@ -201,6 +205,7 @@ private:
 
     Language language;
     Typefaces typefaces;
+    Icons icons;
     Theme defaultTheme;
     Theme theme;
     ControlsConfig controls;

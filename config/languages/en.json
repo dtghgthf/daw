@@ -9,6 +9,7 @@
         "config.invalidValue": "{file} has an invalid value at {detail}.",
         "config.missingTypeface": "{file} names a typeface at {detail} that isn't installed. The shipped typeface is used instead.",
         "typeface.cannotLoad": "{file} can't be loaded as a typeface. A system typeface is shown in its place.",
+        "icon.cannotLoad": "{file} can't be loaded as an icon. The place of the icon stays empty.",
         "device.openFailed": "The audio device can't be opened ({detail}). Choose another device or other values in the settings.",
         "device.lost": "{device} isn't available any more. It opens again as soon as it's connected.",
         "device.reopened": "{device} is running again.",
