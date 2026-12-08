@@ -7,20 +7,127 @@
 #include <juce_core/juce_core.h>
 #include <juce_graphics/juce_graphics.h>
 
+#include <array>
+#include <map>
+
 namespace daw {
 
-// The colours of a theme file in version 1. Until the step that builds the design brings version 2,
-// the theme holds only the background of windows and menus, the accent colour and the colour of
-// text and marks on the accent.
-struct Theme {
+// The colour roles of a theme (docs/style-guide.md, section Colour).
+struct ThemeColours {
     juce::Colour background;
-    juce::Colour accent;
-    juce::Colour textOnAccent;
+    juce::Colour panel;
+    juce::Colour menu;
+    juce::Colour lineFaint;
+    juce::Colour line;
+    juce::Colour lineStrong;
+    juce::Colour hover;
+    juce::Colour text;
+    juce::Colour secondaryText;
+    juce::Colour selectionSurface;
+    juce::Colour selectionText;
+    juce::Colour muteSurface;
+    juce::Colour muteText;
+    juce::Colour soloSurface;
+    juce::Colour soloText;
+    juce::Colour recordSurface;
+    juce::Colour recordSymbol;
+    juce::Colour arm;
+    juce::Colour clipping;
+    juce::Colour invalidInput;
+    juce::Colour meterLow;
+    juce::Colour meterHigh;
+    juce::Colour meterOff;
+    juce::Colour messageSurface;
+    juce::Colour messageText;
+    juce::Colour messageMarker;
+    juce::Colour clipText;
 };
 
-inline constexpr int newestThemeVersion = 1;
+inline constexpr int trackColourCount = 12;
 
-// On error the theme stays as it was.
+// Typefaces by family name, sizes in pixels and weights as CSS numbers (400 regular).
+struct ThemeType {
+    juce::String textFamily;
+    juce::String valueFamily;
+    float labelSize = 0.0f;
+    float smallSize = 0.0f;
+    float bodySize = 0.0f;
+    float headingSize = 0.0f;
+    float titleSize = 0.0f;
+    float displaySize = 0.0f;
+    int textWeight = 0;
+    int labelWeight = 0;
+    int headingWeight = 0;
+    // Extra space between the letters of uppercase control labels, as a share of the font size.
+    float labelSpacing = 0.0f;
+};
+
+// Sizes in pixels.
+struct ThemeGrid {
+    int unit = 0;
+    std::array<int, 6> spacing{};
+    int stripControlHeight = 0;
+    int stateControlHeight = 0;
+    int textControlHeight = 0;
+    float surfaceCorner = 0.0f;
+    float controlCorner = 0.0f;
+    float lineWidth = 0.0f;
+};
+
+// Sizes of single controls in pixels; the dial arc in degrees.
+struct ThemeControls {
+    int faderWidth = 0;
+    float faderTrack = 0.0f;
+    float faderCap = 0.0f;
+    std::array<int, 3> dialDiameters{};
+    float dialArc = 0.0f;
+    float dialStroke = 0.0f;
+    int trackHeaderHeight = 0;
+    int trackStripe = 0;
+    int channelStripWidth = 0;
+    int masterStripWidth = 0;
+    int sendsRowHeight = 0;
+    int sendRowHeight = 0;
+    float hoverOutline = 0.0f;
+    float focusOutline = 0.0f;
+    float focusDistance = 0.0f;
+    float selectedClipOutline = 0.0f;
+    float selectedClipDistance = 0.0f;
+    int matrixCell = 0;
+    int matrixMark = 0;
+    int matrixRowHeaderWidth = 0;
+    int matrixColumnHeaderHeight = 0;
+};
+
+// A transition curve as the four control values of a cubic Bézier curve, like CSS.
+struct MotionCurve {
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    float x2 = 0.0f;
+    float y2 = 0.0f;
+};
+
+struct ThemeMotion {
+    std::map<juce::String, MotionCurve> curves;
+    int shortMilliseconds = 0;
+    int mediumMilliseconds = 0;
+};
+
+// Everything a theme file sets (docs/architecture.md, section Customisation).
+struct Theme {
+    ThemeColours colours;
+    std::array<juce::Colour, trackColourCount> trackColours{};
+    ThemeType type;
+    ThemeGrid grid;
+    ThemeControls controls;
+    ThemeMotion motion;
+};
+
+inline constexpr int newestThemeVersion = 2;
+
+// On error the theme stays as it was. A file in version 1 sets only the background, the selection
+// surface and the selection text; every other value stays as it was, so the caller passes a copy
+// of the default theme.
 [[nodiscard]] ConfigError loadTheme(const juce::File& file, Theme& theme);
 
 } // namespace daw

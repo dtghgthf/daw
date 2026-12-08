@@ -82,9 +82,9 @@ void RoutingMatrix::paint(juce::Graphics& g) {
             const juce::Rectangle<float> cell =
                 cellBounds({.input = input, .output = output}).reduced(1).toFloat();
             if (engine->isConnected(input, output)) {
-                g.setColour(theme->accent);
+                g.setColour(theme->colours.selectionSurface);
                 g.fillRect(cell);
-                g.setColour(theme->textOnAccent);
+                g.setColour(theme->colours.selectionText);
                 g.fillEllipse(
                     juce::Rectangle<float>(dotDiameter, dotDiameter).withCentre(cell.getCentre()));
             } else {

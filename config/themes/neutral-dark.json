@@ -1,0 +1,114 @@
+{
+    "version": 2,
+    "colours": {
+        "background": "#16171B",
+        "panel": "#1B1C21",
+        "menu": "#23252C",
+        "lineFaint": "#212329",
+        "line": "#2C2F37",
+        "lineStrong": "#ECEDEF",
+        "hover": "#262931",
+        "text": "#ECEDEF",
+        "secondaryText": "#A3A7B1",
+        "selectionSurface": "#1A2FBF",
+        "selectionText": "#F4F5FF",
+        "muteSurface": "#ECEDEF",
+        "muteText": "#16171B",
+        "soloSurface": "#FFD23F",
+        "soloText": "#16171B",
+        "recordSurface": "#D92D24",
+        "recordSymbol": "#F4F5FF",
+        "arm": "#FF5A4E",
+        "clipping": "#FF5A4E",
+        "invalidInput": "#FF5A4E",
+        "meterLow": "#5CE08A",
+        "meterHigh": "#FFD23F",
+        "meterOff": "#2C2F37",
+        "messageSurface": "#ECEDEF",
+        "messageText": "#16171B",
+        "messageMarker": "#D92D24",
+        "clipText": "#0B0B0B"
+    },
+    "trackColours": [
+        "#FF8F7A", "#FFB066", "#FFDD66", "#C8E86A", "#7FDF9C", "#66D9D2",
+        "#7CC2FF", "#A8B2FF", "#C9A0FF", "#F59AD6", "#D6D3CC", "#B9A58A"
+    ],
+    "type": {
+        "textFamily": "Space Grotesk",
+        "valueFamily": "Necto Mono",
+        "sizes": {
+            "label": 10,
+            "small": 11,
+            "body": 13,
+            "heading": 16,
+            "title": 24,
+            "display": 48
+        },
+        "weights": {
+            "text": 400,
+            "label": 500,
+            "heading": 600
+        },
+        "labelSpacing": 0.06
+    },
+    "grid": {
+        "unit": 4,
+        "spacing": [4, 8, 12, 16, 24, 32],
+        "controlHeights": {
+            "strip": 16,
+            "state": 20,
+            "text": 24
+        },
+        "corners": {
+            "surface": 0,
+            "control": 2
+        },
+        "lineWidth": 1
+    },
+    "controls": {
+        "fader": {
+            "width": 28,
+            "track": 2,
+            "cap": 2
+        },
+        "dial": {
+            "diameters": [20, 24, 32],
+            "arc": 270,
+            "stroke": 2
+        },
+        "trackHeader": {
+            "height": 40,
+            "stripe": 3
+        },
+        "channelStrip": {
+            "width": 68,
+            "masterWidth": 96,
+            "sendsRowHeight": 20,
+            "sendRowHeight": 28
+        },
+        "hoverOutline": 2,
+        "focusOutline": {
+            "width": 1,
+            "distance": 2
+        },
+        "selectedClipOutline": {
+            "width": 2,
+            "distance": 1
+        },
+        "routingMatrix": {
+            "cell": 24,
+            "mark": 8,
+            "rowHeaderWidth": 180,
+            "columnHeaderHeight": 120
+        }
+    },
+    "motion": {
+        "curves": {
+            "snap": [0.2, 0, 0, 1]
+        },
+        "durations": {
+            "short": 80,
+            "medium": 150
+        }
+    }
+}

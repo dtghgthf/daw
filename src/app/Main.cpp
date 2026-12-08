@@ -16,15 +16,15 @@ namespace daw {
 
 namespace {
 
-// JUCE's dark colour scheme with the theme's background and accent colour in place of JUCE's own.
-juce::LookAndFeel_V4::ColourScheme colourScheme(const Theme& theme) {
+// JUCE's dark colour scheme with the theme's surfaces and selection colours in place of JUCE's own.
+juce::LookAndFeel_V4::ColourScheme colourScheme(const ThemeColours& colours) {
     using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
     juce::LookAndFeel_V4::ColourScheme scheme = juce::LookAndFeel_V4::getDarkColourScheme();
-    scheme.setUIColour(UIColour::windowBackground, theme.background);
-    scheme.setUIColour(UIColour::menuBackground, theme.background);
-    scheme.setUIColour(UIColour::defaultFill, theme.accent);
-    scheme.setUIColour(UIColour::highlightedFill, theme.accent);
-    scheme.setUIColour(UIColour::highlightedText, theme.textOnAccent);
+    scheme.setUIColour(UIColour::windowBackground, colours.background);
+    scheme.setUIColour(UIColour::menuBackground, colours.menu);
+    scheme.setUIColour(UIColour::defaultFill, colours.selectionSurface);
+    scheme.setUIColour(UIColour::highlightedFill, colours.selectionSurface);
+    scheme.setUIColour(UIColour::highlightedText, colours.selectionText);
     return scheme;
 }
 
@@ -50,15 +50,16 @@ public:
         using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
         const juce::LookAndFeel_V4::ColourScheme jucesScheme =
             juce::LookAndFeel_V4::getDarkColourScheme();
-        theme = {.background = jucesScheme.getUIColour(UIColour::windowBackground),
-                 .accent = jucesScheme.getUIColour(UIColour::defaultFill),
-                 .textOnAccent = jucesScheme.getUIColour(UIColour::highlightedText)};
-        const juce::File themeFile = config.getChildFile("themes/default.json");
+        theme.colours.background = jucesScheme.getUIColour(UIColour::windowBackground);
+        theme.colours.menu = jucesScheme.getUIColour(UIColour::menuBackground);
+        theme.colours.selectionSurface = jucesScheme.getUIColour(UIColour::defaultFill);
+        theme.colours.selectionText = jucesScheme.getUIColour(UIColour::highlightedText);
+        const juce::File themeFile = config.getChildFile("themes/neutral-dark.json");
         if (const ConfigError error = loadTheme(themeFile, theme);
             error.problem != ConfigProblem::none) {
             problems.add(describeConfigError(language, themeFile, error));
         }
-        lookAndFeel.setColourScheme(colourScheme(theme));
+        lookAndFeel.setColourScheme(colourScheme(theme.colours));
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
         // Until an engine config file is loaded, levels switch without a ramp.
