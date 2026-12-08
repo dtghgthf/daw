@@ -2,9 +2,9 @@
 
 #pragma once
 
-#include "engine/ConnectionLevel.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
+#include "engine/LevelRamp.h"
 #include "support/AudioComparison.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -63,7 +63,7 @@ inline juce::AudioBuffer<float> renderInBlocks(GraphRenderer& renderer,
 // A connection at level 1 for a model built by hand. With a ramp length of 0 it plays at full
 // level from the first sample.
 inline ConnectionState fullLevel() {
-    auto ramp = std::make_shared<ConnectionLevel>();
+    auto ramp = std::make_shared<LevelRamp>();
     ramp->setTarget(1.0f);
     return {.id = {}, .level = 1.0f, .fadingOut = false, .ramp = std::move(ramp)};
 }

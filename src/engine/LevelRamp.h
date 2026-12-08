@@ -7,22 +7,23 @@
 
 namespace daw {
 
-// The level of one connection, as a linear factor, and its ramp. The graph and every render plan
-// that contains the connection share it, so that a ramp carries on when a new plan takes over.
+// A level as a linear factor, and its ramp. Every connection has one: the graph and every render
+// plan that contains the connection share it, so that a ramp carries on when a new plan takes
+// over.
 //
 // The control thread sets a target; the audio thread moves towards it in a straight line over
 // rampLength samples, starting from wherever it is. A new target during a ramp starts a new ramp
 // from the current value.
-class ConnectionLevel {
+class LevelRamp {
 public:
     // Control thread. The ramp starts at 0, so a new connection fades in.
-    ConnectionLevel() = default;
+    LevelRamp() = default;
 
-    ConnectionLevel(const ConnectionLevel&) = delete;
-    ConnectionLevel& operator=(const ConnectionLevel&) = delete;
-    ConnectionLevel(ConnectionLevel&&) = delete;
-    ConnectionLevel& operator=(ConnectionLevel&&) = delete;
-    ~ConnectionLevel() = default;
+    LevelRamp(const LevelRamp&) = delete;
+    LevelRamp& operator=(const LevelRamp&) = delete;
+    LevelRamp(LevelRamp&&) = delete;
+    LevelRamp& operator=(LevelRamp&&) = delete;
+    ~LevelRamp() = default;
 
     // Control thread.
     void setTarget(float level);

@@ -15,11 +15,11 @@ add_executable(daw_tests
     app/ThemeTests.cpp
     app/TypefacesTests.cpp
     engine/ConnectionLevelGraphTests.cpp
-    engine/ConnectionLevelTests.cpp
     engine/GraphRendererTests.cpp
     engine/GraphRenderTests.cpp
     engine/GraphTests.cpp
     engine/GraphThreadingTests.cpp
+    engine/LevelRampTests.cpp
     engine/ProcessingOrderTests.cpp
     engine/RenderPlanTests.cpp
     support/AudioComparison.cpp

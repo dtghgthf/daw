@@ -9,7 +9,7 @@
 
 namespace daw {
 
-class ConnectionLevel;
+class LevelRamp;
 class Node;
 
 // Identifies a node within a project. Ids are never reused, so that automation and saved projects
@@ -57,7 +57,7 @@ struct ConnectionState {
     // Disconnected and fading out. The graph removes the connection once it is silent.
     bool fadingOut = false;
     // Shared with the render plans. Its target is level, or 0 while the connection fades out.
-    std::shared_ptr<ConnectionLevel> ramp;
+    std::shared_ptr<LevelRamp> ramp;
 };
 
 struct GraphNode {

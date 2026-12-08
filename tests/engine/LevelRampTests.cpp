@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-#include "engine/ConnectionLevel.h"
+#include "engine/LevelRamp.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -15,7 +15,7 @@ namespace {
 constexpr int rampLength = 4;
 
 // What the level adds to silence for a source of ones, numSamples samples long.
-std::array<float, 8> scaledOnes(ConnectionLevel& level, int numSamples) {
+std::array<float, 8> scaledOnes(LevelRamp& level, int numSamples) {
     std::array<float, 8> destination{};
     std::array<float, 8> ones{};
     ones.fill(1.0f);
@@ -26,7 +26,7 @@ std::array<float, 8> scaledOnes(ConnectionLevel& level, int numSamples) {
 } // namespace
 
 TEST_CASE("A connection level ramps in a straight line to its target", "[engine][level]") {
-    ConnectionLevel level;
+    LevelRamp level;
     level.setTarget(1.0f);
 
     const auto samples = scaledOnes(level, 6);
@@ -40,7 +40,7 @@ TEST_CASE("A connection level ramps in a straight line to its target", "[engine]
 }
 
 TEST_CASE("A ramp carries on across blocks", "[engine][level]") {
-    ConnectionLevel level;
+    LevelRamp level;
     level.setTarget(1.0f);
 
     CHECK(scaledOnes(level, 1)[0] == Catch::Approx(0.25f));
@@ -51,7 +51,7 @@ TEST_CASE("A ramp carries on across blocks", "[engine][level]") {
 }
 
 TEST_CASE("A new target during a ramp starts from the current value", "[engine][level]") {
-    ConnectionLevel level;
+    LevelRamp level;
     level.setTarget(1.0f);
     REQUIRE(scaledOnes(level, 2)[1] == Catch::Approx(0.5f));
 
@@ -64,7 +64,7 @@ TEST_CASE("A new target during a ramp starts from the current value", "[engine][
 }
 
 TEST_CASE("A level reports when the audio thread has reached its target", "[engine][level]") {
-    ConnectionLevel level;
+    LevelRamp level;
     level.setTarget(1.0f);
     CHECK_FALSE(level.hasReachedTarget());
     std::ignore = scaledOnes(level, 8);
@@ -79,7 +79,7 @@ TEST_CASE("A level reports when the audio thread has reached its target", "[engi
 }
 
 TEST_CASE("Without a ramp a level switches at once", "[engine][level]") {
-    ConnectionLevel level;
+    LevelRamp level;
     level.setTarget(0.5f);
     std::array<float, 2> destination{1.0f, 1.0f};
     const std::array<float, 2> source{1.0f, 2.0f};

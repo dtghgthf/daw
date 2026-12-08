@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-#include "engine/ConnectionLevel.h"
+#include "engine/LevelRamp.h"
 
 #include "engine/SampleOperations.h"
 
 namespace daw {
 
-void ConnectionLevel::setTarget(float level) {
+void LevelRamp::setTarget(float level) {
     target.store(level, std::memory_order_relaxed);
     // Release: the audio thread that sees the new count sees the new target too.
     requested.fetch_add(1, std::memory_order_release);
 }
 
-bool ConnectionLevel::hasReachedTarget() const {
+bool LevelRamp::hasReachedTarget() const {
     return reached.load(std::memory_order_acquire) == requested.load(std::memory_order_relaxed);
 }
 
-void ConnectionLevel::addScaled(float* destination, const float* source, int numSamples,
-                                int rampLength) noexcept [[clang::nonblocking]] {
+void LevelRamp::addScaled(float* destination, const float* source, int numSamples,
+                          int rampLength) noexcept [[clang::nonblocking]] {
     // The count is read before the target, so the target is at least as new as the count. A target
     // that arrives with a later count starts the ramp again, which ends at the same value.
     const std::uint32_t count = requested.load(std::memory_order_acquire);

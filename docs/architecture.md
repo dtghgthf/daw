@@ -62,7 +62,7 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   connected again while it fades out keeps its id and level.
 - A level change takes effect at once, without `commit()`, because a fader or automation changes
   it continuously. It doesn't build a new render plan.
-- The graph and every render plan that contains a connection share its `ConnectionLevel`
+- The graph and every render plan that contains a connection share its `LevelRamp`
   (`std::shared_ptr`, like the nodes). The control thread sets a target through an atomic; the
   audio thread moves towards it in a straight line, computed per sample, over the ramp length,
   starting from the current value. Because the object outlives a plan change, a ramp carries on

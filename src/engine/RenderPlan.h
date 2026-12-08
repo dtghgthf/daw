@@ -10,7 +10,7 @@
 
 namespace daw {
 
-class ConnectionLevel;
+class LevelRamp;
 class Node;
 
 // The graph prepared for the audio thread: the nodes in processing order and, for every channel,
@@ -37,7 +37,7 @@ public:
 private:
     struct Source {
         const float* buffer = nullptr;
-        ConnectionLevel* level = nullptr;
+        LevelRamp* level = nullptr;
     };
 
     // A connected input channel: the sum of the scaled sources goes into destination.
@@ -74,7 +74,7 @@ private:
     // Keeps the nodes alive while the plan exists, also after they were removed from the graph.
     std::vector<std::shared_ptr<Node>> nodes;
     // Keeps the levels alive in the same way.
-    std::vector<std::shared_ptr<ConnectionLevel>> levels;
+    std::vector<std::shared_ptr<LevelRamp>> levels;
 };
 
 } // namespace daw

@@ -2,7 +2,7 @@
 
 #include "engine/RenderPlan.h"
 
-#include "engine/ConnectionLevel.h"
+#include "engine/LevelRamp.h"
 #include "engine/Node.h"
 #include "engine/SampleOperations.h"
 
@@ -17,7 +17,7 @@ namespace {
 
 struct ConnectedSource {
     OutputChannel channel;
-    ConnectionLevel* level = nullptr;
+    LevelRamp* level = nullptr;
 };
 
 // The sources of every connected input channel, in the order of GraphModel::connections.

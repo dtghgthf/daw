@@ -2,9 +2,9 @@
 
 #include "engine/Graph.h"
 
-#include "engine/ConnectionLevel.h"
 #include "engine/EngineLimits.h"
 #include "engine/GraphRenderer.h"
+#include "engine/LevelRamp.h"
 #include "engine/Node.h"
 #include "engine/ProcessingOrder.h"
 #include "engine/RenderPlan.h"
@@ -87,7 +87,7 @@ GraphResult Graph::connect(OutputChannel source, InputChannel destination) {
     edited.connections[connection] = {.id = ConnectionId{nextConnectionId++},
                                       .level = 1.0f,
                                       .fadingOut = false,
-                                      .ramp = std::make_shared<ConnectionLevel>()};
+                                      .ramp = std::make_shared<LevelRamp>()};
     return GraphResult::ok;
 }
 

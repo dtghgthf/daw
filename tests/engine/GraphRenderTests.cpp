@@ -27,7 +27,7 @@ struct LevelChange {
     float target = 0.0f;
 };
 
-// The level of a connection at every sample, as ConnectionLevel ramps it: in a straight line over
+// The level of a connection at every sample, as LevelRamp ramps it: in a straight line over
 // rampLength samples from wherever it is, starting at 0.
 std::vector<float> levelCurve(const std::vector<LevelChange>& changes, int rampLength,
                               int numSamples) {
