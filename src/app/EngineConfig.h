@@ -11,7 +11,8 @@ namespace daw {
 // The settings of an engine config file.
 struct EngineConfig {
     // How long a connection level takes to reach a new value, including fading a connection in and
-    // out. 0 switches at once and can click.
+    // out, and how long the audio device fades in after a start and out before a stop. 0 switches
+    // at once and can click.
     double rampMilliseconds = 0.0;
 };
 

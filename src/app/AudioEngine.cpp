@@ -23,7 +23,7 @@ AudioEngine::AudioEngine(const EngineConfig& config,
                          DeviceEvents deviceEvents)
     : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1, .rampLength = 0},
             renderer),
-      callback(renderer), events(std::move(deviceEvents)),
+      callback(renderer, config.rampMilliseconds), events(std::move(deviceEvents)),
       device(std::move(deviceTypes), callback, [this](DeviceEvent event) { deviceEvent(event); }),
       rampMilliseconds(config.rampMilliseconds) {
     timer.startTimer(timerIntervalMs);

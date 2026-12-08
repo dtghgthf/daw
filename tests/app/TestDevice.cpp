@@ -2,6 +2,8 @@
 
 #include "app/TestDevice.h"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -41,6 +43,7 @@ TestDevice::~TestDevice() {
 }
 
 bool TestDevice::process(const juce::AudioBuffer<float>& input, juce::AudioBuffer<float>& output) {
+    const std::scoped_lock lock(callbackLock);
     if (callback == nullptr)
         return false;
 
@@ -63,12 +66,21 @@ bool TestDevice::process(const juce::AudioBuffer<float>& input, juce::AudioBuffe
         if (activeOutputs[channel])
             output.copyFrom(channel, 0, packed, packedChannel++, 0, numSamples);
     }
+    lastLevel = 0.0f;
+    for (int channel = 0; channel < outputCount; ++channel)
+        lastLevel = std::max(lastLevel, std::abs(output.getSample(channel, numSamples - 1)));
     return true;
 }
 
 void TestDevice::stopByItself() {
+    const std::scoped_lock lock(callbackLock);
     type->record(getName() + " stopped by itself");
     std::exchange(callback, nullptr)->audioDeviceStopped();
+}
+
+float TestDevice::levelAtLastStop() const {
+    const std::scoped_lock lock(callbackLock);
+    return stopLevel;
 }
 
 juce::StringArray TestDevice::getOutputChannelNames() { return numberedNames("Out ", outputCount); }
@@ -100,6 +112,7 @@ juce::String TestDevice::open(const juce::BigInteger& inputChannels,
 }
 
 void TestDevice::close() {
+    const std::scoped_lock lock(callbackLock);
     if (callback != nullptr)
         type->record(getName() + " closed while playing");
     type->record(getName() + " close");
@@ -112,18 +125,24 @@ void TestDevice::start(juce::AudioIODeviceCallback* newCallback) {
     if (!opened || newCallback == nullptr)
         return;
     type->record(getName() + " start");
+    const std::scoped_lock lock(callbackLock);
     newCallback->audioDeviceAboutToStart(this);
     callback = newCallback;
 }
 
 void TestDevice::stop() {
+    const std::scoped_lock lock(callbackLock);
     if (callback == nullptr)
         return;
     type->record(getName() + " stop");
+    stopLevel = lastLevel;
     std::exchange(callback, nullptr)->audioDeviceStopped();
 }
 
-bool TestDevice::isPlaying() { return callback != nullptr; }
+bool TestDevice::isPlaying() {
+    const std::scoped_lock lock(callbackLock);
+    return callback != nullptr;
+}
 
 juce::String TestDevice::getLastError() { return lastError; }
 

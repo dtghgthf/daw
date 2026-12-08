@@ -12,7 +12,10 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <memory>
+#include <thread>
+#include <tuple>
 #include <vector>
 
 namespace daw::test {
@@ -28,17 +31,18 @@ juce::BigInteger bits(std::initializer_list<int> positions) {
     return result;
 }
 
-// An engine with a test device type whose devices have 4 inputs and 4 outputs. Levels switch
-// without a ramp, so that a connection plays at once. It keeps the device events it receives.
+// An engine with a test device type whose devices have 4 inputs and 4 outputs. Unless asked
+// otherwise, levels and the device switch without a ramp, so that a connection plays at once. It
+// keeps the device events it receives.
 class TestEngine {
 public:
-    explicit TestEngine(const juce::StringArray& deviceNames) {
+    explicit TestEngine(const juce::StringArray& deviceNames, double rampMilliseconds = 0.0) {
         auto owned = std::make_unique<TestDeviceType>();
         testType = owned.get();
         for (const juce::String& name : deviceNames)
             testType->addDevice(name, 4, 4);
         audioEngine = std::make_unique<AudioEngine>(
-            EngineConfig{.rampMilliseconds = 0.0}, typesWith(std::move(owned)),
+            EngineConfig{.rampMilliseconds = rampMilliseconds}, typesWith(std::move(owned)),
             [events = received.get()](DeviceEvent event) { events->push_back(event); });
     }
 
@@ -70,6 +74,14 @@ bool playsThrough(const TestEngine& test) {
     expected.copyFrom(0, 0, input, 0, 0, numSamples);
     checkAudio(expected, output);
     return true;
+}
+
+// 0.5 on all 4 channels.
+juce::AudioBuffer<float> constantSignal() {
+    juce::AudioBuffer<float> signal(4, numSamples);
+    for (int channel = 0; channel < signal.getNumChannels(); ++channel)
+        juce::FloatVectorOperations::fill(signal.getWritePointer(channel), 0.5f, numSamples);
+    return signal;
 }
 
 } // namespace
@@ -231,6 +243,39 @@ TEST_CASE("A device that stopped by itself opens again", "[app][device]") {
     CHECK(test.type().events().joinIntoString(", ").endsWith(
         "Interface stopped by itself, Interface close, Interface open, Interface start"));
     CHECK(playsThrough(test));
+}
+
+TEST_CASE("The outputs fade out before the device stops for a new setting", "[app][device]") {
+    // 480 samples at 48 kHz.
+    const TestEngine test({"Interface"}, 10.0);
+    REQUIRE(test.engine().openDefaultDevice() == DeviceStatus::open);
+    REQUIRE(test.engine().setConnected(0, 0, true) == GraphResult::ok);
+    TestDevice& device = test.device();
+
+    const auto input = constantSignal();
+    juce::AudioBuffer<float> output(4, numSamples);
+    // Past the fade-in of the device and the connection.
+    for (int block = 0; block < 10; ++block)
+        std::ignore = device.process(input, output);
+    REQUIRE(output.getSample(0, numSamples - 1) == 0.5f);
+
+    // Plays as the audio thread does, while the device is stopped and started on this thread.
+    std::atomic<bool> done{false};
+    std::thread player([&] {
+        juce::AudioBuffer<float> playerOutput(4, numSamples);
+        while (!done) {
+            if (!device.process(input, playerOutput))
+                std::this_thread::yield();
+        }
+    });
+    DeviceChoice choice = test.engine().devices().choice();
+    choice.blockSize = 128;
+    const DeviceStatus status = test.engine().open(choice);
+    done = true;
+    player.join();
+
+    CHECK(status == DeviceStatus::open);
+    CHECK(device.levelAtLastStop() == 0.0f);
 }
 
 } // namespace daw::test

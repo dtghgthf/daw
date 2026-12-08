@@ -24,6 +24,10 @@ juce::BigInteger below(juce::BigInteger channels, int count) {
     return channels;
 }
 
+// The longest wait for the fade-out before a stop, so that a device that has stopped calling back
+// without saying so doesn't hold the application. A fade longer than about 90 ms is cut short.
+constexpr juce::uint32 fadeOutTimeoutMs = 100;
+
 juce::StringArray limited(juce::StringArray names) {
     names.removeRange(channelLimit, names.size() - channelLimit);
     return names;
@@ -32,7 +36,7 @@ juce::StringArray limited(juce::StringArray names) {
 } // namespace
 
 AudioDevice::AudioDevice(std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes,
-                         juce::AudioIODeviceCallback& deviceCallback, DeviceEvents deviceEvents)
+                         DeviceCallback& deviceCallback, DeviceEvents deviceEvents)
     : types(std::move(deviceTypes)), callback(&deviceCallback), events(std::move(deviceEvents)) {
     for (const auto& type : types) {
         type->scanForDevices();
@@ -70,7 +74,7 @@ DeviceChoice AudioDevice::defaultChoice(const juce::String& type) const {
 DeviceStatus AudioDevice::open(const DeviceChoice& choice) {
     const bool sameDevice = device != nullptr && choice.type == chosen.type &&
                             choice.input == chosen.input && choice.output == chosen.output;
-    stop();
+    stop(true);
     if (!sameDevice)
         device = nullptr;
     chosen = choice;
@@ -112,7 +116,7 @@ DeviceStatus AudioDevice::open(const DeviceChoice& choice) {
 }
 
 void AudioDevice::close() {
-    stop();
+    stop(true);
     device = nullptr;
     errorText.clear();
     currentStatus = DeviceStatus::closed;
@@ -134,7 +138,9 @@ void AudioDevice::audioDeviceListChanged() {
     } else if (currentStatus != DeviceStatus::lost && currentStatus != DeviceStatus::closed &&
                !complete) {
         chosen = choice();
-        close();
+        stop(false);
+        device = nullptr;
+        errorText.clear();
         currentStatus = DeviceStatus::lost;
         events(DeviceEvent::lost);
     } else {
@@ -198,12 +204,21 @@ juce::AudioIODeviceType* AudioDevice::findType(const juce::String& name) const {
     return nullptr;
 }
 
-void AudioDevice::stop() {
+void AudioDevice::stop(bool fadeFirst) {
     if (device == nullptr)
         return;
+    if (fadeFirst && device->isPlaying())
+        fadeOut();
     // Returns only when the audio thread has left the callback for good.
     device->stop();
     device->close();
+}
+
+void AudioDevice::fadeOut() {
+    callback->fadeOut();
+    const juce::uint32 end = juce::Time::getMillisecondCounter() + fadeOutTimeoutMs;
+    while (!callback->hasFadedOut() && juce::Time::getMillisecondCounter() < end)
+        juce::Thread::sleep(1);
 }
 
 } // namespace daw

@@ -91,4 +91,37 @@ TEST_CASE("Without a ramp a level switches at once", "[engine][level]") {
     CHECK(level.hasReachedTarget());
 }
 
+TEST_CASE("Scaling gives every channel the same ramp and moves it on once", "[engine][level]") {
+    LevelRamp level;
+    level.setTarget(1.0f);
+    std::array<float, 2> left{1.0f, 1.0f};
+    std::array<float, 2> right{2.0f, 2.0f};
+    const std::array<float*, 3> channels{left.data(), nullptr, right.data()};
+
+    level.scale(channels, 2, rampLength);
+    CHECK(left[0] == Catch::Approx(0.25f));
+    CHECK(left[1] == Catch::Approx(0.5f));
+    CHECK(right[0] == Catch::Approx(0.5f));
+    CHECK(right[1] == Catch::Approx(1.0f));
+
+    left.fill(1.0f);
+    level.scale(channels, 2, rampLength);
+    CHECK(left[0] == Catch::Approx(0.75f));
+    CHECK(left[1] == Catch::Approx(1.0f));
+    CHECK(level.hasReachedTarget());
+}
+
+TEST_CASE("Scaling after the ramp keeps the level", "[engine][level]") {
+    LevelRamp level;
+    level.setTarget(0.5f);
+    std::array<float, 6> samples{};
+    samples.fill(1.0f);
+    const std::array<float*, 1> channels{samples.data()};
+
+    level.scale(channels, 6, rampLength);
+
+    CHECK(samples[3] == Catch::Approx(0.5f));
+    CHECK(samples[5] == Catch::Approx(0.5f));
+}
+
 } // namespace daw::test

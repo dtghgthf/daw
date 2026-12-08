@@ -7,6 +7,7 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace daw::test {
@@ -16,6 +17,8 @@ class TestDeviceType;
 // An audio device that calls its callback only when a test asks it to, with the active channels
 // packed one after the other as JUCE's devices pass them. It offers 44.1, 48 and 96 kHz, runs at
 // 48 kHz unless asked otherwise, and offers block sizes from 64 to 512 with 256 as the default.
+// Like JUCE's devices, it doesn't return from stop() while a callback runs, so a test thread can
+// play it.
 class TestDevice final : public juce::AudioIODevice {
 public:
     TestDevice(TestDeviceType& owner, const juce::String& outputName, const juce::String& inputName,
@@ -34,6 +37,9 @@ public:
     // Stops as a device does that can't start again after the system changed it: the callback is
     // told, and nobody else.
     void stopByItself();
+    // The largest magnitude among the last samples of the output channels in the last block
+    // played before the latest stop.
+    [[nodiscard]] float levelAtLastStop() const;
 
     juce::StringArray getOutputChannelNames() override;
     juce::StringArray getInputChannelNames() override;
@@ -65,7 +71,11 @@ private:
     double sampleRate = 48000.0;
     int blockSize = 256;
     bool opened = false;
+    // Held while the callback is called and while it is set or cleared.
+    mutable std::mutex callbackLock;
     juce::AudioIODeviceCallback* callback = nullptr;
+    float lastLevel = 0.0f;
+    float stopLevel = 0.0f;
     juce::String lastError;
 };
 

@@ -4,12 +4,13 @@
 
 #include <atomic>
 #include <cstdint>
+#include <span>
 
 namespace daw {
 
 // A level as a linear factor, and its ramp. Every connection has one: the graph and every render
 // plan that contains the connection share it, so that a ramp carries on when a new plan takes
-// over.
+// over. The audio device has one for its outputs, which fades them in and out.
 //
 // The control thread sets a target; the audio thread moves towards it in a straight line over
 // rampLength samples, starting from wherever it is. A new target during a ramp starts a new ramp
@@ -33,8 +34,17 @@ public:
     // Audio thread. Adds source, scaled by the level, to destination.
     void addScaled(float* destination, const float* source, int numSamples, int rampLength) noexcept
         [[clang::nonblocking]];
+    // Audio thread. Scales every channel that isn't null by the level. All channels get the same
+    // level at every sample; the ramp moves on once per call.
+    void scale(std::span<float* const> channels, int numSamples, int rampLength) noexcept
+        [[clang::nonblocking]];
 
 private:
+    // Starts a ramp if a new target was set. Returns the count of the target it ramps to.
+    std::uint32_t followTarget(int rampLength) noexcept [[clang::nonblocking]];
+    // The level rampPosition + 1 + i samples into the ramp, for i below remaining.
+    [[nodiscard]] float rampLevel(int i) const noexcept [[clang::nonblocking]];
+
     static_assert(std::atomic<float>::is_always_lock_free);
     static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
 

@@ -5,6 +5,7 @@
 #include "engine/SampleOperations.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <span>
 
@@ -24,7 +25,10 @@ std::vector<int> activePositions(int numChannels, const juce::BigInteger& active
 
 } // namespace
 
-DeviceCallback::DeviceCallback(GraphRenderer& graphRenderer) : renderer(&graphRenderer) {}
+DeviceCallback::DeviceCallback(GraphRenderer& graphRenderer, double fadeMilliseconds)
+    : renderer(&graphRenderer), fadeLengthMilliseconds(fadeMilliseconds) {
+    fade->setTarget(1.0f);
+}
 
 void DeviceCallback::setChannels(int numInputs, const juce::BigInteger& activeInputs,
                                  int numOutputs, const juce::BigInteger& activeOutputs) {
@@ -63,16 +67,27 @@ void DeviceCallback::audioDeviceIOCallbackWithContext(
     }
 
     renderer->process(physicalInputs, physicalOutputs, numSamples);
+    fade->scale(physicalOutputs, numSamples, rampLength);
 }
 
 void DeviceCallback::audioDeviceAboutToStart(juce::AudioIODevice* device) {
     setChannels(device->getInputChannelNames().size(), device->getActiveInputChannels(),
                 device->getOutputChannelNames().size(), device->getActiveOutputChannels());
+    rampLength = static_cast<int>(
+        std::clamp(std::lround(fadeLengthMilliseconds * device->getCurrentSampleRate() / 1000.0),
+                   0L, static_cast<long>(rampLengthLimit)));
+    // A new ramp starts at 0.
+    fade = std::make_unique<LevelRamp>();
+    fade->setTarget(1.0f);
     started = true;
 }
 
 void DeviceCallback::audioDeviceStopped() {}
 
 bool DeviceCallback::takeStart() { return started.exchange(false); }
+
+void DeviceCallback::fadeOut() { fade->setTarget(0.0f); }
+
+bool DeviceCallback::hasFadedOut() const { return rampLength == 0 || fade->hasReachedTarget(); }
 
 } // namespace daw

@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "app/DeviceCallback.h"
+
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include <functional>
@@ -59,8 +61,8 @@ public:
     // The callback receives the audio of every device this object opens. events receives what
     // happens to the device without being asked.
     AudioDevice(std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes,
-                juce::AudioIODeviceCallback& deviceCallback, DeviceEvents deviceEvents);
-    // Stops the device before it is closed.
+                DeviceCallback& deviceCallback, DeviceEvents deviceEvents);
+    // Fades the device out and stops it before it is closed.
     ~AudioDevice() override;
 
     AudioDevice(const AudioDevice&) = delete;
@@ -74,10 +76,10 @@ public:
     // The same for the given type.
     [[nodiscard]] DeviceChoice defaultChoice(const juce::String& type) const;
 
-    // Stops the current device and opens the chosen one. The device object stays when only the
-    // sample rate, the block size or the channels change.
+    // Fades the current device out, stops it and opens the chosen one. The device object stays
+    // when only the sample rate, the block size or the channels change.
     DeviceStatus open(const DeviceChoice& choice);
-    // Stops and closes the device. The choice stays.
+    // Fades the device out, stops and closes it. The choice stays.
     void close();
     // Opens the device again with the last choice if it stopped by itself, as when the system
     // changed its sample rate and it couldn't start again. JUCE doesn't report every such stop,
@@ -107,10 +109,13 @@ public:
 private:
     void audioDeviceListChanged() override;
     [[nodiscard]] juce::AudioIODeviceType* findType(const juce::String& name) const;
-    void stop();
+    // A device that plays fades out first, unless it is lost: it no longer calls back.
+    void stop(bool fadeFirst);
+    // Waits until the outputs are silent, or at most fadeOutTimeoutMs.
+    void fadeOut();
 
     std::vector<std::unique_ptr<juce::AudioIODeviceType>> types;
-    juce::AudioIODeviceCallback* callback;
+    DeviceCallback* callback;
     DeviceEvents events;
     std::unique_ptr<juce::AudioIODevice> device;
     DeviceChoice chosen;
