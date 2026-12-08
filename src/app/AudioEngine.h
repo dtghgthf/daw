@@ -48,16 +48,17 @@ public:
     // followed a restart of the device, and with every device event.
     [[nodiscard]] juce::ChangeBroadcaster& deviceChanges();
 
-    // Whether hardware input `input` feeds hardware output `output`.
-    [[nodiscard]] bool isConnected(int input, int output) const;
-    // Connects or disconnects hardware input `input` and hardware output `output` and commits at
-    // once.
-    [[nodiscard]] GraphResult setConnected(int input, int output, bool connected);
-    // The level of the connection from hardware input `input` to hardware output `output` in
-    // decibels, or nothing if they aren't connected. Minus infinity is silence.
-    [[nodiscard]] std::optional<double> levelDecibels(int input, int output) const;
+    // The output channel of the hardware input node for hardware input `input`.
+    [[nodiscard]] OutputChannel hardwareInput(int input) const;
+    // Whether source feeds hardware output `output`.
+    [[nodiscard]] bool isConnected(OutputChannel source, int output) const;
+    // Connects or disconnects source and hardware output `output` and commits at once.
+    [[nodiscard]] GraphResult setConnected(OutputChannel source, int output, bool connected);
+    // The level of the connection from source to hardware output `output` in decibels, or nothing
+    // if they aren't connected. Minus infinity is silence.
+    [[nodiscard]] std::optional<double> levelDecibels(OutputChannel source, int output) const;
     // Sets the level of a connection in decibels; it takes effect at once.
-    [[nodiscard]] GraphResult setLevelDecibels(int input, int output, double decibels);
+    [[nodiscard]] GraphResult setLevelDecibels(OutputChannel source, int output, double decibels);
 
     // One name per channel of the hardware nodes: every physical channel of the open device, up to
     // channelLimit. Empty while no device is open. Not const because JUCE's device doesn't mark
@@ -70,7 +71,7 @@ private:
     // and sample rate.
     void followDevice();
     void deviceEvent(DeviceEvent event);
-    [[nodiscard]] std::optional<ConnectionId> connectionId(int input, int output) const;
+    [[nodiscard]] std::optional<ConnectionId> connectionId(OutputChannel source, int output) const;
 
     // Declared in this order so that they are deleted in the opposite one: the device first, the
     // renderer last.

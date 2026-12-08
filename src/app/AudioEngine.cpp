@@ -49,21 +49,23 @@ Graph& AudioEngine::audioGraph() { return graph; }
 
 juce::ChangeBroadcaster& AudioEngine::deviceChanges() { return changes; }
 
-bool AudioEngine::isConnected(int input, int output) const {
-    return graph.isConnected({.node = graph.hardwareInputNode(), .channel = input},
-                             {.node = graph.hardwareOutputNode(), .channel = output});
+OutputChannel AudioEngine::hardwareInput(int input) const {
+    return {.node = graph.hardwareInputNode(), .channel = input};
 }
 
-GraphResult AudioEngine::setConnected(int input, int output, bool connected) {
-    const OutputChannel source{.node = graph.hardwareInputNode(), .channel = input};
+bool AudioEngine::isConnected(OutputChannel source, int output) const {
+    return graph.isConnected(source, {.node = graph.hardwareOutputNode(), .channel = output});
+}
+
+GraphResult AudioEngine::setConnected(OutputChannel source, int output, bool connected) {
     const InputChannel destination{.node = graph.hardwareOutputNode(), .channel = output};
     const GraphResult result =
         connected ? graph.connect(source, destination) : graph.disconnect(source, destination);
     return result == GraphResult::ok ? graph.commit() : result;
 }
 
-std::optional<double> AudioEngine::levelDecibels(int input, int output) const {
-    const std::optional<ConnectionId> id = connectionId(input, output);
+std::optional<double> AudioEngine::levelDecibels(OutputChannel source, int output) const {
+    const std::optional<ConnectionId> id = connectionId(source, output);
     const std::optional<float> level = id ? graph.level(*id) : std::nullopt;
     if (!level)
         return std::nullopt;
@@ -72,8 +74,8 @@ std::optional<double> AudioEngine::levelDecibels(int input, int output) const {
         juce::Decibels::gainToDecibels(*level, -std::numeric_limits<float>::infinity()));
 }
 
-GraphResult AudioEngine::setLevelDecibels(int input, int output, double decibels) {
-    const std::optional<ConnectionId> id = connectionId(input, output);
+GraphResult AudioEngine::setLevelDecibels(OutputChannel source, int output, double decibels) {
+    const std::optional<ConnectionId> id = connectionId(source, output);
     if (!id)
         return GraphResult::notConnected;
 
@@ -87,9 +89,8 @@ void AudioEngine::deviceEvent(DeviceEvent event) {
         events(event);
 }
 
-std::optional<ConnectionId> AudioEngine::connectionId(int input, int output) const {
-    return graph.connectionId({.node = graph.hardwareInputNode(), .channel = input},
-                              {.node = graph.hardwareOutputNode(), .channel = output});
+std::optional<ConnectionId> AudioEngine::connectionId(OutputChannel source, int output) const {
+    return graph.connectionId(source, {.node = graph.hardwareOutputNode(), .channel = output});
 }
 
 juce::StringArray AudioEngine::inputNames() {

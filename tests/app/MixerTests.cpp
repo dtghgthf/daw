@@ -239,4 +239,17 @@ TEST_CASE("The solo level is the fader of the solo bus", "[app][mixer]") {
     CHECK(scene.mixer.soloLevelDecibels() == Catch::Approx(-12.0));
 }
 
+TEST_CASE("The master and the solo bus offer both sides after the fader", "[app][mixer]") {
+    MixerScene scene;
+    const MixerStrip& master = *scene.mixer.strip(masterStrip);
+
+    for (int side = 0; side < 2; ++side) {
+        CHECK(scene.mixer.masterOutput(side) ==
+              OutputChannel{.node = master.node, .channel = master.strip->postFaderOutput(side)});
+        CHECK(scene.mixer.soloOutput(side) ==
+              OutputChannel{.node = scene.mixer.soloNode(),
+                            .channel = scene.mixer.soloStrip().postFaderOutput(side)});
+    }
+}
+
 } // namespace daw::test

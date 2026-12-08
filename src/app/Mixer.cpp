@@ -5,6 +5,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
 #include <utility>
 
@@ -40,8 +41,10 @@ MixerStrip addedStrip(Graph& graph, int channels, float panCentre) {
 
 Mixer::Mixer(Graph& graphToEdit, float panLaw, const MixerConfig& config)
     : graph(&graphToEdit), panCentre(panLaw), master(addedStrip(graphToEdit, 2, panLaw)),
-      solo(graphToEdit, panLaw, config.soloMode), soloLevel(config.soloLevelDecibels),
-      start(config) {
+      solo(graphToEdit, panLaw, config.soloMode),
+      soloOutputs{OutputChannel{.node = solo.node(), .channel = solo.strip().postFaderOutput(0)},
+                  OutputChannel{.node = solo.node(), .channel = solo.strip().postFaderOutput(1)}},
+      soloLevel(config.soloLevelDecibels), start(config) {
     master.faderDecibels = config.masterFaderDecibels;
     apply(master);
     solo.strip().setFader(gain(soloLevel));
@@ -178,6 +181,14 @@ void Mixer::setSoloLevel(double decibels) {
 NodeId Mixer::soloNode() const { return solo.node(); }
 
 ChannelStrip& Mixer::soloStrip() { return solo.strip(); }
+
+OutputChannel Mixer::masterOutput(int side) const {
+    return {.node = master.node, .channel = master.strip->postFaderOutput(side)};
+}
+
+OutputChannel Mixer::soloOutput(int side) const {
+    return soloOutputs.at(static_cast<std::size_t>(side));
+}
 
 Track* Mixer::findTrack(StripId id) {
     const auto found = std::ranges::find(trackList, id, &Track::id);

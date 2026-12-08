@@ -111,8 +111,8 @@ public:
             problems.add(
                 language.text("device.openFailed").replace("{detail}", engine->devices().error()));
 
-        window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme,
-                                              controls.fader);
+        window = std::make_unique<MainWindow>(getApplicationName(), *engine, *mixer, language,
+                                              theme, controls.fader);
         window->addKeyListener(commands.getKeyMappings());
 
         showProblems(problems);

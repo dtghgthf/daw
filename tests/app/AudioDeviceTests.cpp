@@ -112,7 +112,7 @@ TEST_CASE("Active channels play at their physical position", "[app][device]") {
     CHECK(test.device().getActiveOutputChannels() == bits({0, 2}));
 
     // The hardware nodes keep one channel per physical channel.
-    REQUIRE(test.engine().setConnected(3, 2, true) == GraphResult::ok);
+    REQUIRE(test.engine().setConnected(test.engine().hardwareInput(3), 2, true) == GraphResult::ok);
     const auto input = makeTestSignal(4, numSamples);
     juce::AudioBuffer<float> output(4, numSamples);
     REQUIRE(test.device().process(input, output));
@@ -194,7 +194,7 @@ TEST_CASE("A device that leaves the list is closed and opens again with the same
     choice.sampleRate = 96000.0;
     choice.inputChannels = bits({0, 2});
     REQUIRE(test.engine().open(choice) == DeviceStatus::open);
-    REQUIRE(test.engine().setConnected(0, 0, true) == GraphResult::ok);
+    REQUIRE(test.engine().setConnected(test.engine().hardwareInput(0), 0, true) == GraphResult::ok);
 
     test.type().removeDevice("Interface");
     test.type().announceChanges();
@@ -212,7 +212,7 @@ TEST_CASE("A device that leaves the list is closed and opens again with the same
     CHECK(test.device().getCurrentSampleRate() == 96000.0);
     CHECK(test.device().getActiveInputChannels() == bits({0, 2}));
     // The routing stays.
-    CHECK(test.engine().isConnected(0, 0));
+    CHECK(test.engine().isConnected(test.engine().hardwareInput(0), 0));
     CHECK(playsThrough(test));
 }
 
@@ -231,7 +231,7 @@ TEST_CASE("A device stays open when other devices come and go", "[app][device]")
 TEST_CASE("A device that stopped by itself opens again", "[app][device]") {
     const TestEngine test({"Interface"});
     REQUIRE(test.engine().openDefaultDevice() == DeviceStatus::open);
-    REQUIRE(test.engine().setConnected(0, 0, true) == GraphResult::ok);
+    REQUIRE(test.engine().setConnected(test.engine().hardwareInput(0), 0, true) == GraphResult::ok);
 
     test.engine().devices().reopenIfStopped();
     CHECK(test.events().empty());
@@ -249,7 +249,7 @@ TEST_CASE("The outputs fade out before the device stops for a new setting", "[ap
     // 480 samples at 48 kHz.
     const TestEngine test({"Interface"}, 10.0);
     REQUIRE(test.engine().openDefaultDevice() == DeviceStatus::open);
-    REQUIRE(test.engine().setConnected(0, 0, true) == GraphResult::ok);
+    REQUIRE(test.engine().setConnected(test.engine().hardwareInput(0), 0, true) == GraphResult::ok);
     TestDevice& device = test.device();
 
     const auto input = constantSignal();

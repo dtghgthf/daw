@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <memory>
+#include <utility>
 
 namespace daw {
 
@@ -22,9 +24,10 @@ constexpr int levelFaderHeight = 220;
 
 } // namespace
 
-RoutingMatrix::RoutingMatrix(AudioEngine& audioEngine, const Language& texts, const Theme& look,
-                             const FaderBehaviour& fader)
-    : engine(&audioEngine), language(&texts), theme(&look), faderBehaviour(&fader) {
+RoutingMatrix::RoutingMatrix(AudioEngine& audioEngine, const Mixer& mixerStrips,
+                             const Language& texts, const Theme& look, const FaderBehaviour& fader)
+    : engine(&audioEngine), mixer(&mixerStrips), language(&texts), theme(&look),
+      faderBehaviour(&fader) {
     engine->deviceChanges().addChangeListener(this);
     updateLayout();
 }
@@ -32,19 +35,77 @@ RoutingMatrix::RoutingMatrix(AudioEngine& audioEngine, const Language& texts, co
 RoutingMatrix::~RoutingMatrix() { engine->deviceChanges().removeChangeListener(this); }
 
 void RoutingMatrix::updateLayout() {
-    inputNames = engine->inputNames();
+    fillGroups();
     outputNames = engine->outputNames();
     const ThemeControls& controls = theme->controls;
     // The width leaves room for the text shown when there is nothing to connect.
     setSize(controls.matrixRowHeaderWidth +
                 std::max(outputNames.size() * cellSize(), controls.matrixRowHeaderWidth),
-            rowsTop() + (inputNames.size() * cellSize()));
+            rowTop(rowCount()));
     repaint();
+}
+
+void RoutingMatrix::fillGroups() {
+    Group mixerGroup{.label = language->text("routing.mixer"), .rows = {}};
+    for (int side = 0; side < 2; ++side) {
+        const char* const sideName = side == 0 ? "Left" : "Right";
+        mixerGroup.rows.push_back(
+            {.name = language->text(juce::String("routing.master") + sideName),
+             .source = mixer->masterOutput(side)});
+    }
+    for (int side = 0; side < 2; ++side) {
+        const char* const sideName = side == 0 ? "Left" : "Right";
+        mixerGroup.rows.push_back({.name = language->text(juce::String("routing.solo") + sideName),
+                                   .source = mixer->soloOutput(side)});
+    }
+    Group inputGroup{.label = language->text("routing.inputs"), .rows = {}};
+    const juce::StringArray inputNames = engine->inputNames();
+    for (int input = 0; input < inputNames.size(); ++input)
+        inputGroup.rows.push_back(
+            {.name = inputNames[input], .source = engine->hardwareInput(input)});
+
+    groups.clear();
+    groups.push_back(std::move(mixerGroup));
+    // A device without inputs leaves no group to label.
+    if (!inputGroup.rows.empty())
+        groups.push_back(std::move(inputGroup));
+}
+
+const RoutingMatrix::Row& RoutingMatrix::row(int index) const {
+    for (const Group& group : groups) {
+        const auto size = static_cast<int>(group.rows.size());
+        if (index < size)
+            return group.rows.at(static_cast<std::size_t>(index));
+        index -= size;
+    }
+    return groups.back().rows.back();
+}
+
+int RoutingMatrix::rowCount() const {
+    int count = 0;
+    for (const Group& group : groups)
+        count += static_cast<int>(group.rows.size());
+    return count;
 }
 
 int RoutingMatrix::cellSize() const { return std::max(theme->controls.matrixCell, 1); }
 
+int RoutingMatrix::groupLabelHeight() const { return theme->grid.textControlHeight; }
+
 int RoutingMatrix::rowsTop() const { return theme->controls.matrixColumnHeaderHeight; }
+
+int RoutingMatrix::rowTop(int index) const {
+    int top = rowsTop();
+    for (const Group& group : groups) {
+        top += groupLabelHeight();
+        const auto size = static_cast<int>(group.rows.size());
+        if (index < size)
+            return top + (index * cellSize());
+        top += size * cellSize();
+        index -= size;
+    }
+    return top;
+}
 
 juce::Font RoutingMatrix::font(float size, int weight) const {
     if (const auto* look = dynamic_cast<const ThemeLook*>(&getLookAndFeel()))
@@ -66,9 +127,9 @@ void RoutingMatrix::drawGroupLabel(juce::Graphics& g, const juce::String& text,
     const juce::Graphics::ScopedSaveState state(g);
     if (upwards) {
         // Like the column headers, the text reads upwards from the bottom of the area.
-        g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi)
-                           .translated(static_cast<float>(area.getX()),
-                                       static_cast<float>(area.getBottom())));
+        g.addTransform(
+            juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi)
+                .translated(static_cast<float>(area.getX()), static_cast<float>(area.getBottom())));
         area = {0, 0, area.getHeight(), area.getWidth()};
     }
     const ThemeType& type = theme->type;
@@ -89,16 +150,16 @@ void RoutingMatrix::paint(juce::Graphics& g) {
     const int columnsRight = headerWidth + (outputNames.size() * cell);
     const juce::Font nameFont = font(theme->type.smallSize, theme->type.textWeight);
 
-    if (inputNames.isEmpty() || outputNames.isEmpty()) {
+    if (outputNames.isEmpty()) {
         g.setColour(colours.text);
         g.setFont(font(theme->type.bodySize, theme->type.textWeight));
-        g.drawFittedText(language->text("routing.noChannels"),
+        g.drawFittedText(language->text("routing.noOutputs"),
                          getLocalBounds().reduced(spacing.at(1)), juce::Justification::topLeft, 3);
         return;
     }
 
     // The row and the column under the pointer.
-    if (hovered.input >= 0) {
+    if (hovered.row >= 0) {
         const juce::Rectangle<int> hoveredCell = cellBounds(hovered);
         g.setColour(colours.hover);
         g.fillRect(0, hoveredCell.getY(), columnsRight, cell);
@@ -121,21 +182,28 @@ void RoutingMatrix::paint(juce::Graphics& g) {
     }
 
     const auto mark = static_cast<float>(controls.matrixMark);
-    for (int input = 0; input < inputNames.size(); ++input) {
-        const int top = cellBounds({.input = input, .output = 0}).getY();
+    int index = 0;
+    for (const Group& group : groups) {
+        const int labelTop = rowTop(index) - groupLabelHeight();
+        drawGroupLabel(g, group.label, {0, labelTop, headerWidth, groupLabelHeight()}, false);
+        index += static_cast<int>(group.rows.size());
+    }
+    for (int rowIndex = 0; rowIndex < rowCount(); ++rowIndex) {
+        const Row& source = row(rowIndex);
+        const int top = rowTop(rowIndex);
         g.setColour(colours.text);
         g.setFont(nameFont);
-        g.drawText(inputNames[input],
+        g.drawText(source.name,
                    juce::Rectangle<int>(0, top, headerWidth, cell).reduced(spacing.at(1), 0),
                    juce::Justification::centredLeft, true);
         g.setColour(colours.lineFaint);
         g.fillRect(0, top + cell - line, getWidth(), line);
 
         for (int output = 0; output < outputNames.size(); ++output) {
-            const juce::Rectangle<int> bounds = cellBounds({.input = input, .output = output});
+            const juce::Rectangle<int> bounds = cellBounds({.row = rowIndex, .output = output});
             g.setColour(colours.lineFaint);
             g.fillRect(bounds.withWidth(line));
-            if (engine->isConnected(input, output)) {
+            if (engine->isConnected(source.source, output)) {
                 g.setColour(colours.text);
                 g.fillRect(
                     juce::Rectangle<float>(mark, mark).withCentre(bounds.toFloat().getCentre()));
@@ -143,16 +211,13 @@ void RoutingMatrix::paint(juce::Graphics& g) {
         }
     }
 
-    // Both group labels sit in the corner left of the column headers, so that the names touch the
-    // cells they label: the destination group upright before the first column, the source group
-    // above the first row.
+    // The label of the destinations sits upright in the corner before the first column, so that
+    // it touches the names it labels.
     const int groupSize = theme->grid.textControlHeight;
     drawGroupLabel(g, language->text("routing.outputs"),
                    {headerWidth - groupSize, 0, groupSize, headerHeight}, true);
-    drawGroupLabel(g, language->text("routing.inputs"),
-                   {0, headerHeight - groupSize, headerWidth - groupSize, groupSize}, false);
 
-    if (hovered.input >= 0) {
+    if (hovered.row >= 0) {
         const float outline = controls.hoverOutline;
         g.setColour(colours.lineStrong);
         g.drawRect(cellBounds(hovered).toFloat().reduced(outline / 2.0f), outline);
@@ -161,24 +226,25 @@ void RoutingMatrix::paint(juce::Graphics& g) {
 
 void RoutingMatrix::mouseDown(const juce::MouseEvent& event) {
     const Cell cell = cellAt(event.getPosition());
-    if (cell.input < 0)
+    if (cell.row < 0)
         return;
 
+    const OutputChannel source = row(cell.row).source;
     if (event.mods.isPopupMenu()) {
-        if (engine->isConnected(cell.input, cell.output))
+        if (engine->isConnected(source, cell.output))
             showLevelFader(cell);
         return;
     }
 
-    if (engine->setConnected(cell.input, cell.output,
-                             !engine->isConnected(cell.input, cell.output)) == GraphResult::ok) {
+    if (engine->setConnected(source, cell.output, !engine->isConnected(source, cell.output)) ==
+        GraphResult::ok) {
         repaint(cellBounds(cell));
     }
 }
 
 void RoutingMatrix::mouseMove(const juce::MouseEvent& event) {
     const Cell cell = cellAt(event.getPosition());
-    if (cell.input != hovered.input || cell.output != hovered.output) {
+    if (cell.row != hovered.row || cell.output != hovered.output) {
         hovered = cell;
         repaint();
     }
@@ -191,12 +257,13 @@ void RoutingMatrix::mouseExit([[maybe_unused]] const juce::MouseEvent& event) {
 
 juce::String RoutingMatrix::getTooltip() {
     const Cell cell = cellAt(getMouseXYRelative());
-    if (cell.input < 0)
+    if (cell.row < 0)
         return {};
 
-    const std::optional<double> level = engine->levelDecibels(cell.input, cell.output);
+    const Row& source = row(cell.row);
+    const std::optional<double> level = engine->levelDecibels(source.source, cell.output);
     return language->text(level ? "routing.connectedLevel" : "routing.connection")
-        .replace("{input}", inputNames[cell.input])
+        .replace("{input}", source.name)
         .replace("{output}", outputNames[cell.output])
         .replace("{level}", level ? levelText(*level) : juce::String());
 }
@@ -219,18 +286,19 @@ void RoutingMatrix::showLevelFader(Cell cell) {
                    ? faderPosition(behaviour, number.getDoubleValue())
                    : 0.0;
     };
+    const OutputChannel source = row(cell.row).source;
     fader->setValue(
-        faderPosition(behaviour, engine->levelDecibels(cell.input, cell.output)
+        faderPosition(behaviour, engine->levelDecibels(source, cell.output)
                                      .value_or(-std::numeric_limits<double>::infinity())),
         juce::dontSendNotification);
     // setValue leaves the text box alone if the value stays the same, as for a silent connection.
     fader->updateText();
-    fader->onValueChange = [matrix, cell, behaviour, faderPointer = fader.get()] {
+    fader->onValueChange = [matrix, source, cell, behaviour, faderPointer = fader.get()] {
         if (matrix == nullptr)
             return;
         // The connection may have been removed while the fader is open.
         [[maybe_unused]] const GraphResult result = matrix->engine->setLevelDecibels(
-            cell.input, cell.output, faderDecibels(behaviour, faderPointer->getValue()));
+            source, cell.output, faderDecibels(behaviour, faderPointer->getValue()));
     };
     fader->setTextBoxStyle(juce::Slider::TextBoxBelow, false, theme->controls.channelStripWidth,
                            theme->grid.textControlHeight);
@@ -256,17 +324,21 @@ void RoutingMatrix::changeListenerCallback([[maybe_unused]] juce::ChangeBroadcas
 
 juce::Rectangle<int> RoutingMatrix::cellBounds(Cell cell) const {
     const int size = cellSize();
-    return {theme->controls.matrixRowHeaderWidth + (cell.output * size),
-            rowsTop() + (cell.input * size), size, size};
+    return {theme->controls.matrixRowHeaderWidth + (cell.output * size), rowTop(cell.row), size,
+            size};
 }
 
 RoutingMatrix::Cell RoutingMatrix::cellAt(juce::Point<int> position) const {
     const int left = theme->controls.matrixRowHeaderWidth;
     const int column = (position.x - left) / cellSize();
-    const int row = (position.y - rowsTop()) / cellSize();
-    const bool inside = position.x >= left && position.y >= rowsTop() &&
-                        column < outputNames.size() && row < inputNames.size();
-    return inside ? Cell{.input = row, .output = column} : Cell{};
+    if (position.x < left || column >= outputNames.size())
+        return {};
+    for (int index = 0; index < rowCount(); ++index) {
+        const int top = rowTop(index);
+        if (position.y >= top && position.y < top + cellSize())
+            return {.row = index, .output = column};
+    }
+    return {};
 }
 
 } // namespace daw

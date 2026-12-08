@@ -10,6 +10,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -96,6 +97,11 @@ public:
     // For the meters.
     [[nodiscard]] ChannelStrip& soloStrip();
 
+    // The left (side 0) or right (side 1) of the master or the solo bus after its fader, the
+    // sources for hardware outputs.
+    [[nodiscard]] OutputChannel masterOutput(int side) const;
+    [[nodiscard]] OutputChannel soloOutput(int side) const;
+
 private:
     [[nodiscard]] Track* findTrack(StripId id);
     [[nodiscard]] MixerStrip* findStrip(StripId id);
@@ -108,6 +114,7 @@ private:
     float panCentre;
     MixerStrip master;
     SoloBus solo;
+    std::array<OutputChannel, 2> soloOutputs;
     double soloLevel;
     std::vector<Track> trackList;
     // The start values of new tracks.
