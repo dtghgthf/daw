@@ -103,23 +103,34 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 - The control thread of the graph is JUCE's message thread. `AudioEngine` in `src/app` owns the
   audio device, the graph and the renderer. When it is deleted, it stops the device callback
   first, then deletes the graph and the renderer last.
+- `AudioDevice` opens the device with JUCE's device types directly, without JUCE's
+  `AudioDeviceManager`, whose audio callback locks and allocates. Input and output can be
+  different devices of one type, and every channel can be switched on or off. The platform layer
+  creates the device types; on macOS that is CoreAudio.
 - The hardware nodes have one channel per physical channel of the device, so that a connection
   stays with its socket when channels are switched on or off. JUCE passes only the active
   channels, packed one after the other; `DeviceCallback` puts each one back at its physical
   position and passes null for the inactive ones.
-- After a change of device, `AudioDeviceManager` reports it on the message thread, and the graph
-  takes the new channel counts and block size with `changeSettings` and a commit. Until the new
-  plan arrives, the old one plays on; it copes with other channel counts and block sizes.
-- A timer on the message thread collects retired plans every 100 ms, so that removed nodes are
-  deleted even when no commit follows.
-- JUCE's `AudioDeviceManager` breaks the real-time rules in its audio callback, before it calls
-  ours. RealtimeSanitizer doesn't see this, because JUCE's function isn't marked.
-  - It locks a `CriticalSection`. The message thread holds it only while callbacks are added or
-    removed, while the device starts or stops, while it plays the test tone and while it changes
-    the default MIDI output; a routing change doesn't touch it.
-  - It sizes a buffer of its own (`tempBuffer.setSize`), which allocates in the first block after
-    the device starts and again whenever the block size or the number of outputs grows.
-  - It frees the test tone on the audio thread when the tone has played.
+- Whenever the device starts, also when it restarts by itself after the system changed its sample
+  rate or block size, `DeviceCallback` sets an atomic flag. A timer on the message thread checks
+  it every 100 ms, and the graph takes the new channel counts and block size with
+  `changeSettings` and a commit. Until the new plan arrives, the old one plays on; it copes with
+  other channel counts and block sizes.
+- A chosen device that leaves the list of its type is closed. The choice stays, with the sample
+  rate, block size and channels the device ran with, and the device opens again with it when it is
+  back in the list. The routing stays in the graph meanwhile. The same timer opens a device again
+  that stopped by itself, as when it couldn't restart after a change by the system; JUCE doesn't
+  report every such stop. A message tells the user when a device is lost and when it runs again.
+- The same timer collects retired plans, so that removed nodes are deleted even when no commit
+  follows.
+- The settings window, opened with Settings… in the application menu, shows the device type if
+  there is more than one, the input and output device, sample rate, block size and one switch per
+  channel. Every change opens the device again at once.
+- JUCE's CoreAudio device locks in its audio callback only with a try-lock that never waits. It
+  breaks the real-time rules in one case: when the system changes the block size, it posts a
+  message to the message thread from the audio thread, which locks a `CriticalSection` and can
+  allocate, once per such change. RealtimeSanitizer doesn't see this, because JUCE's functions
+  aren't marked.
 
 ## Mixer
 
@@ -218,8 +229,8 @@ One line per existing target. Add a line whenever a target is added.
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
-| `daw_platform` | Platform layer: where the shipped config files and typefaces are, and the menu bar | `daw_juce` |
-| `daw_app` | The application without `main()`: config files, language files, themes and the look drawn from them, the shipped typefaces, the controls and engine configs, the audio device, the menu and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
+| `daw_platform` | Platform layer: where the shipped config files and typefaces are, the menu bar and the audio device types | `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files, themes and the look drawn from them, the shipped typefaces, the controls and engine configs, the own audio device handling, the menu, the main window with the routing matrix and the settings window with the device settings | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 

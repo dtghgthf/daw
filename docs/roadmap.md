@@ -8,15 +8,14 @@ the git history.
 
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
-   plugins, no MIDI. It comes in eight steps, in this order:
-   1. Own device handling without JUCE's `AudioDeviceManager`, and a device settings window.
-   2. Fades when a node is removed and when the device changes.
-   3. Channel strips as nodes of the graph.
-   4. The solo bus.
-   5. The mixer view.
-   6. Routing to buses and hardware outputs, with sends.
-   7. Saving and loading the setup.
-   8. The design's motion.
+   plugins, no MIDI. Its remaining steps, in this order:
+   1. Fades when a node is removed and when the device changes.
+   2. Channel strips as nodes of the graph.
+   3. The solo bus.
+   4. The mixer view.
+   5. Routing to buses and hardware outputs, with sends.
+   6. Saving and loading the setup.
+   7. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 
@@ -40,22 +39,22 @@ Each point says when it has to be solved at the latest, where that is known.
 - No test fails if `Graph::commit` goes back to collecting retired plans before it submits the new
   plan, the order that 945bab7 fixed. A test would need a hook in the audio code just for testing.
   The owner hasn't decided whether to accept this gap.
-- JUCE's `AudioDeviceManager` locks a `CriticalSection`, allocates and frees memory in its audio
-  callback (architecture.md, section The audio device). It happens only when the device starts,
-  the block size or the number of outputs grows, the test tone plays or the default MIDI output
-  changes. An own device handling without `AudioDeviceManager` in the audio path avoids it, but
-  also loses JUCE's device selector. Before MIDI output to external devices, which in JUCE goes
-  through the same lock, and at the latest before the first live use.
+- When the system changes the block size, JUCE's CoreAudio device posts a message from the audio
+  thread, which locks a `CriticalSection` and can allocate (architecture.md, section The audio
+  device). The owner hasn't decided whether to accept it. Before the first live use.
 - `Node::process` has no MIDI or timing arguments. With MIDI tracks.
 - The channel counts of a `Node` are fixed when it is constructed, but a VST3 plugin can change
   its bus layout. With VST3 instruments.
 
 ### Application
 
-- JUCE's device selector builds some texts in code, which our language files can't reach:
-  "<< none >>" around the translatable "none", " Hz" and " samples (… ms)". The button "Hide/Show
-  advanced settings..." is too, but it is switched off. `TRANS("OK")` is left unmapped because
-  every JUCE dialog shares it. An own device view solves this. Before the German language file.
+- Settings… has no shortcut. macOS expects ⌘, there, but JUCE sets shortcuts in the native
+  menu only through its `ApplicationCommandManager`, and nothing decides yet how the application's
+  actions and their shortcuts are built. With the first action that needs a shortcut.
+- The device settings show sample rates and block sizes in the text typeface, though the style
+  guide asks for the value typeface for every value. `ThemeLook` gives every combo box the text
+  typeface, and JUCE asks the look for one font for every popup menu. With the next work on the
+  device settings.
 - Every theme file holds the twelve track colours, and nothing decides yet whether a track stores
   its colour as a position in that list, so that it follows the theme, or as a value of its own.
   With the first track that has a colour.
@@ -72,9 +71,9 @@ Each point says when it has to be solved at the latest, where that is known.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
   not checked. There is no latest time.
-- `MainWindow` keeps the width of the device settings and the first window size in code, and
-  `RoutingMatrix` the height of its level fader. They aren't part of a theme, and nothing decides
-  yet where they belong. With the config system.
+- `MainWindow` and `SettingsWindow` keep their first window size in code, and `RoutingMatrix` the
+  height of its level fader. They aren't part of a theme, and nothing decides yet where they
+  belong. With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, the user can't select other files yet,
   and the theme chosen under View > Theme isn't saved. With the config system, which also decides
@@ -83,21 +82,24 @@ Each point says when it has to be solved at the latest, where that is known.
   would set only three colours, and its typefaces aren't checked. Today only the shipped themes,
   both in version 2, can stand in. With the config system, when users can add theme files.
 - Keyboard focus isn't drawn. The style guide asks for a 1 px outline 2 px away from the control,
-  but JUCE draws its focus outline after a mouse click too, and the controls of its device
-  settings don't ask for one. With the first own control that takes keyboard focus.
+  but JUCE draws its focus outline after a mouse click too. With the first own control that takes
+  keyboard focus.
 - The design's motion isn't built: the theme holds the curve "snap" and its durations, but
   controls change state at once. With version 1.
 - The ramp length is read from `config/engine/default.json` at start only, and a change takes
   effect with the next change of device. With the config system.
-- `AudioEngine`, `RoutingMatrix` and `MainWindow` have no automated tests, because they need a
-  real audio device or a window. The owner tested them by hand with a real interface. The switch
-  of themes under View > Theme has none either, because it needs the running application, and
-  `ThemeLook` has one only for the fader's track: further tests would compare images with
-  reference images, which nothing decides yet. Both were checked with screenshots, and the popup
-  menu and the fader also with images drawn without a window.
+- `RoutingMatrix` and `MainWindow` have no automated tests, because they need a window. The owner
+  tested them by hand with a real interface. The switch of themes under View > Theme has none
+  either, because it needs the running application, and `ThemeLook` has one only for the fader's
+  track: further tests would compare images with reference images, which nothing decides yet.
+  Both were checked with screenshots, and the popup menu and the fader also with images drawn
+  without a window.
+- `AudioEngine` and the device settings are tested with a test device only. How the CoreAudio
+  device behaves when it is unplugged, when the system changes its sample rate and when it can't
+  start again can only be checked by hand with a real interface, and the owner hasn't done it yet.
+  Before the first live use.
 
 ### Tests and tooling
-
 - The Stop hook runs clang-tidy only on `.cpp` files. A changed header without a `.cpp` file of
   the same name, such as `src/engine/SampleOperations.h`, isn't checked.
 - The Stop hook and the plain workflow command don't unset `DAW_UPDATE_REFERENCES`. If it is set
