@@ -23,6 +23,7 @@ add_executable(daw_tests
     engine/LevelRampTests.cpp
     engine/ProcessingOrderTests.cpp
     engine/RenderPlanTests.cpp
+    engine/SoloBusTests.cpp
     support/AudioComparison.cpp
     support/AudioComparisonTests.cpp
     support/ReferenceAudio.cpp
