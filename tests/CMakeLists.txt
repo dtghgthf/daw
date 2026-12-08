@@ -2,6 +2,7 @@
 
 add_executable(daw_tests
     app/ConfigFileTests.cpp
+    app/ControlsConfigTests.cpp
     app/DeviceCallbackTests.cpp
     app/EngineConfigTests.cpp
     app/LanguageTests.cpp

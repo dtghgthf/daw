@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "fader": {
+        "unityPosition": 0.75,
+        "topDecibels": 6,
+        "decadeDecibels": 60,
+        "doubleClickDecibels": 0,
+        "fineDivisor": 10
+    }
+}

@@ -4,6 +4,7 @@
 add_library(daw_app STATIC
     AudioEngine.cpp
     ConfigFile.cpp
+    ControlsConfig.cpp
     DeviceCallback.cpp
     EngineConfig.cpp
     Language.cpp

@@ -170,8 +170,11 @@ them gets blocked. How they are implemented is decided when they are built.
   A theme that names a typeface that isn't available gets the shipped typeface for that role. The
   theme still applies, and the substitution is reported with the file and the position of the
   name.
-- The shipped config files are in `config/`, one folder per area: `engine/`, `languages/` and
-  `themes/`.
+- The shipped config files are in `config/`, one folder per area: `controls/`, `engine/`,
+  `languages/` and `themes/`.
+- A controls file holds how controls behave, as opposed to how they look, which is the theme's
+  part: for a fader the position of 0 dB, the level at the top, how fast the level falls below
+  0 dB, the level a double-click sets and how much Shift slows a drag.
 - Every config file carries a version number (`"version": 1`). Older versions are migrated when
   loaded, newer versions are rejected with a message.
 - Config files are never loaded or validated on the audio thread. Values that affect the engine
@@ -204,7 +207,7 @@ One line per existing target. Add a line whenever a target is added.
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_platform` | Platform layer: where the shipped config files and typefaces are | `daw_juce` |
-| `daw_app` | The application without `main()`: config files, language files, themes, the shipped typefaces, the engine config, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files, themes, the shipped typefaces, the controls and engine configs, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 

@@ -2,6 +2,7 @@
 
 #include "app/AudioEngine.h"
 #include "app/ConfigFile.h"
+#include "app/ControlsConfig.h"
 #include "app/EngineConfig.h"
 #include "app/Language.h"
 #include "app/MainWindow.h"
@@ -75,6 +76,12 @@ public:
             problems.add(describeConfigError(language, engineFile, error));
         }
 
+        const juce::File controlsFile = config.getChildFile("controls/default.json");
+        if (const ConfigError error = loadControlsConfig(controlsFile, controls);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, controlsFile, error));
+        }
+
         engine = std::make_unique<AudioEngine>(engineConfig);
         if (const juce::String error = engine->openDefaultDevice(); error.isNotEmpty())
             problems.add(language.text("device.openFailed").replace("{detail}", error));
@@ -105,6 +112,7 @@ private:
     Language language;
     Typefaces typefaces;
     Theme theme;
+    ControlsConfig controls;
     juce::LookAndFeel_V4 lookAndFeel;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<MainWindow> window;

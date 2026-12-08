@@ -58,10 +58,10 @@ Each point says when it has to be solved at the latest, where that is known.
 - Every theme file holds the twelve track colours, and nothing decides yet whether a track stores
   its colour as a position in that list, so that it follows the theme, or as a value of its own.
   With the first track that has a colour.
-- The meter thresholds and ballistics, the fader taper and the mouse bindings of controls (such as
-  double-click, Shift and Alt-click) are values a user may want to change, but no config area
-  holds them yet. The theme is the wrong place, because they change behaviour, not appearance.
-  With the step that builds the design.
+- The meter thresholds and ballistics and the mouse bindings of controls beyond a fader's
+  double-click value and Shift divisor (such as which key fine-tunes or Alt-click) are values a
+  user may want to change, but `config/controls/` doesn't hold them yet. With the meters, and
+  with the first control that has another binding.
 - Console ships with the design, but nothing decides yet how it is reached before the config
   system lets the user select a theme file. With the step that builds the design.
 - The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
