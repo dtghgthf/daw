@@ -132,6 +132,23 @@ them gets blocked. How they are implemented is decided when they are built.
   built-in texts, keyed by JUCE's English original; they reach JUCE through `TRANS()`. A text
   missing from the file shows its id. A message about a config file that can't be loaded names the
   file and the position even then, so that a broken language file can still be found.
+- Theme files move to version 2 with the step that builds the design (roadmap.md). A version 2
+  file has seven sections, filled from style-guide.md, section Design: `colours` with one entry
+  per colour role, `trackColours` with the twelve track colours, `type` with the text and value
+  typefaces by family name and their sizes, weights and label spacing, `grid` with the base unit,
+  spacing steps, control heights, corners and line width, `controls` with the sizes of each
+  control (fader width, track and cap, dial diameters, arc and stroke, track header height and
+  stripe, channel strip and master widths, the heights of the row "Sends" and of a send row, the
+  width of the hover outline, the width and distance of the focus outline and of the selected
+  clip's outline, the cells, headers and connection marks of the routing matrix), `motion` with
+  named curves and durations, and `icons` with the stroke width. Colours are written as `#RRGGBB`,
+  or `#RRGGBBAA` where a role is translucent. A version 1 file is migrated: its background becomes
+  the background, its accent the selection surface and its text on accent the selection text;
+  every other value comes from the default theme.
+- With version 2 the application ships Space Grotesk and Necto Mono and registers them at start.
+  A theme that names a typeface that isn't available gets the shipped typeface for that role. The
+  theme still applies, and the substitution is reported with the file and the position of the
+  name.
 - The shipped config files are in `config/`, one folder per area: `languages/` and `themes/`.
 - Every config file carries a version number (`"version": 1`). Older versions are migrated when
   loaded, newer versions are rejected with a message.
