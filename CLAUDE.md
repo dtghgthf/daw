@@ -47,8 +47,9 @@ Working with the project owner:
   readability, then everything else.
 - No unnecessary abstractions, no placeholders or TODOs, no unrequested features or
   files, no comments that restate the code; keep changes small and reviewable.
-- Small self-contained commits with clear messages. Never commit without approval. Before
-  asking for it, run the quality-review agent (docs/workflow.md).
+- Small self-contained commits with clear messages. Never commit without approval. Run the
+  quality-review agent before asking for it only where a review is worth its cost
+  (docs/workflow.md).
 - Everything a user or reader sees follows docs/style-guide.md.
 
 ## Documents

@@ -1,6 +1,6 @@
 ---
 name: quality-review
-description: Independent quality check of a finished step in this repository. Use it at the end of every step, before the owner is asked to approve a commit. Give it the change to review (the uncommitted changes, or a commit range such as 45a6e38..HEAD) and the planned commit messages. It runs the checks that fit the change and reports only findings worth fixing; it never changes files.
+description: Independent quality check of a finished step in this repository. Use it before the owner is asked to approve a commit, but only for larger changes to the engine, to code on the audio thread or to threading, not for documents, renames or small fixes. Give it the change to review (the uncommitted changes, or a commit range such as 45a6e38..HEAD) and the planned commit messages. It runs the checks that fit the change and reports only findings worth fixing; it never changes files.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high

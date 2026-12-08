@@ -95,9 +95,12 @@ A task is done when:
   found during the step
 
 The review agent in `.claude/agents/quality-review.md` checks a step against this list. Claude
-runs it at the end of every step, before asking the owner to approve a commit, and passes it the
-change and the planned commit messages. The agent itself runs the checks that fit the change,
-reports only blockers and points that should be fixed, and changes nothing. Claude tells the
+runs it before asking the owner to approve a commit only where a review is worth its cost: larger
+changes to the engine, to code on the audio thread or to threading. For small or mechanical
+changes, such as documents, renames and small fixes, the build, the presets, clang-tidy and
+Claude's own reading are enough, and the report says that the agent didn't run. Claude passes the
+agent the change and the planned commit messages. The agent itself runs the checks that fit the
+change, reports only blockers and points that should be fixed, and changes nothing. Claude tells the
 owner in German what the agent checked and found. Its findings are fixed only after the owner
 approves. Problems the Stop hook reports too (a failing debug build, test or clang-tidy check)
 are the exception: Claude fixes them at once and tells the owner.
