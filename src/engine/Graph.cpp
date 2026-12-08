@@ -118,7 +118,7 @@ GraphResult Graph::setLevel(ConnectionId connection, float level) {
     if (state == nullptr)
         return GraphResult::unknownConnection;
 
-    const float limited = std::isnan(level) ? 0.0f : std::clamp(level, 0.0f, connectionLevelLimit);
+    const float limited = std::isnan(level) ? 0.0f : std::clamp(level, 0.0f, levelLimit);
     state->level = limited;
 
     // A connection that isn't committed yet, or fades out, gets its target with the next commit.

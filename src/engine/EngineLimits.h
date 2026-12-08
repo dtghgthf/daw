@@ -14,7 +14,7 @@ inline constexpr int blockSizeLimit = 8192;
 
 // The longest level ramp in samples: one second at 192 kHz.
 inline constexpr int rampLengthLimit = 192000;
-// The highest connection level as a linear factor, +10 dB.
-inline constexpr float connectionLevelLimit = 3.16227766f;
+// The highest level of a connection or a channel strip's fader as a linear factor, +10 dB.
+inline constexpr float levelLimit = 3.16227766f;
 
 } // namespace daw

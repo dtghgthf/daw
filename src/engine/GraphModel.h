@@ -52,7 +52,7 @@ struct Connection {
 
 struct ConnectionState {
     ConnectionId id;
-    // The level the user set, as a linear factor between 0 and connectionLevelLimit.
+    // The level the user set, as a linear factor between 0 and levelLimit.
     float level = 1.0f;
     // Disconnected and fading out. The graph removes the connection once it is silent.
     bool fadingOut = false;

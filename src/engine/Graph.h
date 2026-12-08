@@ -84,7 +84,7 @@ public:
                                                            InputChannel destination) const;
     [[nodiscard]] GraphResult disconnect(OutputChannel source, InputChannel destination);
 
-    // Sets the level of a connection as a linear factor. Values outside 0 to connectionLevelLimit
+    // Sets the level of a connection as a linear factor. Values outside 0 to levelLimit
     // are moved to the nearest limit, and NaN becomes 0. Unlike the other edits, a level takes
     // effect at once, without commit(), and stays when a commit fails.
     [[nodiscard]] GraphResult setLevel(ConnectionId connection, float level);

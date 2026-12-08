@@ -100,7 +100,7 @@ TEST_CASE("Setting a level keeps it within the limits", "[engine][level]") {
     CHECK(graph.setLevel(id, -1.0f) == GraphResult::ok);
     CHECK(graph.level(id) == 0.0f);
     CHECK(graph.setLevel(id, 100.0f) == GraphResult::ok);
-    CHECK(graph.level(id) == connectionLevelLimit);
+    CHECK(graph.level(id) == levelLimit);
     CHECK(graph.setLevel(id, std::numeric_limits<float>::quiet_NaN()) == GraphResult::ok);
     CHECK(graph.level(id) == 0.0f);
     CHECK(graph.setLevel(ConnectionId{1000}, 1.0f) == GraphResult::unknownConnection);

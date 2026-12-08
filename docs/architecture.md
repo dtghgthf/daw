@@ -55,7 +55,7 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 
 ### Connection levels and ramps
 
-- Every connection has a level, a linear factor between 0 and +10 dB (`connectionLevelLimit`). The
+- Every connection has a level, a linear factor between 0 and +10 dB (`levelLimit`). The
   engine works with factors only; decibels exist in the user interface and in saved projects.
 - Every connection has a `ConnectionId`, an integer unique within a project and never reused, so
   that automation and saved projects can refer to its level across sessions. A connection that is

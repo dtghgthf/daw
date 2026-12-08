@@ -41,13 +41,13 @@ ConfigError loadControlsConfig(const juce::File& file, ControlsConfig& config) {
         return error;
     }
 
-    const double levelLimit =
-        juce::Decibels::gainToDecibels(static_cast<double>(connectionLevelLimit));
+    const double levelLimitDecibels =
+        juce::Decibels::gainToDecibels(static_cast<double>(levelLimit));
     const juce::var& fader = content["fader"];
     juce::String invalidPath;
     FaderBehaviour behaviour;
     behaviour.unityPosition = readNumber(fader, "unityPosition", 0.0, 1.0, invalidPath);
-    behaviour.topDecibels = readNumber(fader, "topDecibels", 0.0, levelLimit, invalidPath);
+    behaviour.topDecibels = readNumber(fader, "topDecibels", 0.0, levelLimitDecibels, invalidPath);
     behaviour.decadeDecibels =
         readNumber(fader, "decadeDecibels", 0.0, largestDecadeDecibels, invalidPath);
     behaviour.doubleClickDecibels = readNumber(fader, "doubleClickDecibels", quietestDecibels,
