@@ -9,7 +9,7 @@
 
 namespace daw {
 
-// The colours of a theme file. Until the design step chooses the typeface and the other colours,
+// The colours of a theme file in version 1. Until the step that builds the design brings version 2,
 // the theme holds only the background of windows and menus, the accent colour and the colour of
 // text and marks on the accent.
 struct Theme {

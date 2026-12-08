@@ -10,7 +10,8 @@ namespace daw {
 
 namespace {
 
-// Layout of the development build, in pixels. The design step moves sizes into the theme.
+// Layout of the development build, in pixels. The step that builds the design moves them into
+// the theme.
 constexpr int cellSize = 24;
 constexpr int rowHeaderWidth = 200;
 constexpr int headerHeight = 24;

@@ -13,7 +13,7 @@ namespace daw {
 
 namespace {
 
-// Layout of the development build, in pixels. The design step moves sizes into the theme.
+// Layout of the development build, in pixels.
 constexpr int deviceSettingsWidth = 420;
 constexpr int initialWidth = 1100;
 constexpr int initialHeight = 700;
