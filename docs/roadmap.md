@@ -6,19 +6,18 @@ the git history.
 
 ## Next steps
 
-1. Design: choose the typeface and the default colours (style-guide.md, section Design), before
-   the user interface grows beyond the development build. The step moves the sizes that
-   `RoutingMatrix` and `MainWindow` keep in code into the theme, together with the colours that
-   still come from JUCE's dark scheme: the surfaces of controls and the text colour. With the
-   owner's background #1A2FBF, JUCE's control surfaces (#263238) stand out from it only by 1.4:1.
-   Decided so far: Space Grotesk for names, headings and text, Necto Mono for values; both are
-   under the SIL Open Font License and can ship with the application. Space Grotesk is a typeface
-   generated designs keep choosing (style-guide.md, Patterns to avoid). The owner keeps it for its
-   licence, and because Necto Mono for values and the Console theme give the pair a look of its
-   own. The reason moves to the style guide when this step ends. Two themes are designed first:
-   Console, #1A2FBF on every surface with white marks, and a neutral dark theme.
+1. Build the design (style-guide.md, section Design) into the application, before the user
+   interface grows beyond the development build. Theme files in version 2 (architecture.md,
+   section Customisation) for Neutral dark, the default, and Console replace the development
+   theme. Space Grotesk, Necto Mono and Lucide ship with their licence texts and are listed under
+   Dependencies in architecture.md. The application draws its controls itself instead of using
+   JUCE's look, and the sizes that `RoutingMatrix` keeps in code move into the theme. Today JUCE's
+   control surfaces (#263238) stand out from the development background #1A2FBF only by 1.4:1.
+2. Version 1, a live router: hardware inputs to buses and hardware outputs with connection levels
+   and sends, a mixer with faders, mute, solo and meters, and a setup that is saved and loaded.
+   No recording, no plugins, no MIDI.
 
-The goals in CLAUDE.md get a place in this list once the owner sets their order.
+The other goals in CLAUDE.md get a place in this list once the owner sets their order.
 
 ## Open points
 
@@ -51,6 +50,26 @@ Each point says when it has to be solved at the latest, where that is known.
   "<< none >>" around the translatable "none", " Hz" and " samples (… ms)". The button "Hide/Show
   advanced settings..." is too, but it is switched off. `TRANS("OK")` is left unmapped because
   every JUCE dialog shares it. An own device view solves this. Before the German language file.
+- Every theme file holds the twelve track colours, and nothing decides yet whether a track stores
+  its colour as a position in that list, so that it follows the theme, or as a value of its own.
+  With the first track that has a colour.
+- The meter thresholds and ballistics, the fader taper and the mouse bindings of controls (such as
+  double-click, Shift and Alt-click) are values a user may want to change, but no config area
+  holds them yet. The theme is the wrong place, because they change behaviour, not appearance.
+  With the step that builds the design.
+- Console ships with the design, but nothing decides yet how it is reached before the config
+  system lets the user select a theme file. With the step that builds the design.
+- The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
+  send can go above the fader's +6 dB; whether a send lowered to −∞ removes its connection; whether
+  one control sets both connections of a stereo send alike; whether a mono source sending to a
+  stereo bus gets a pan; and, since nothing decides yet where a channel strip's fader sits in the
+  graph, whether sends are taken before or after it. In-ear mixes usually need them taken before.
+  With the first view that sets send levels.
+- The owner wants to consider own mouse cursors, for example for dragging values, drawing and
+  connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
+  not checked. There is no latest time; it starts after the step that builds the design.
+- `MainWindow` keeps the width of the device settings and the first window size in code. They
+  aren't part of a theme, and nothing decides yet where they belong. With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, and the user can't select others yet.
   With the config system, which also decides where user files live.
