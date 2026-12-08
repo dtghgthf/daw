@@ -50,9 +50,29 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   value can't stop the audio thread. Values above the limits in `EngineLimits.h` (1024 channels per
   node and per hardware direction, a block size of 8192) are lowered to them, so that a render
   plan can't reserve memory without bound.
-- A routing change takes effect at a block boundary without a ramp, so it can click. Ramps follow
-  as a separate step before the first live use: a connection gets a level that fades to zero
-  before the connection is removed.
+- Node removals and device changes take effect at a block boundary without a ramp, so they can
+  click (roadmap.md).
+
+### Connection levels and ramps
+
+- Every connection has a level, a linear factor between 0 and +10 dB (`connectionLevelLimit`). The
+  engine works with factors only; decibels exist in the user interface and in saved projects.
+- Every connection has a `ConnectionId`, an integer unique within a project and never reused, so
+  that automation and saved projects can refer to its level across sessions. A connection that is
+  connected again while it fades out keeps its id and level.
+- A level change takes effect at once, without `commit()`, because a fader or automation changes
+  it continuously. It doesn't build a new render plan.
+- The graph and every render plan that contains a connection share its `ConnectionLevel`
+  (`std::shared_ptr`, like the nodes). The control thread sets a target through an atomic; the
+  audio thread moves towards it in a straight line, computed per sample, over the ramp length,
+  starting from the current value. Because the object outlives a plan change, a ramp carries on
+  when a new plan takes over.
+- A new connection fades in from 0. A disconnected connection fades out and stays in the render
+  plan until the audio thread reports that it has reached 0; `Graph::removeSilentConnections`, which
+  `AudioEngine` calls with the collection of retired plans, then removes it with a new plan.
+  Without audio processing, the connection waits silently and fades out from where it was once
+  processing starts again.
+- The ramp length reaches the graph in samples with `changeSettings`. 0 switches at once.
 
 ### Render plans and their handover
 
@@ -60,8 +80,8 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   processing order and, for every channel, the buffer it reads or writes. The audio thread only
   renders plans and never sees the graph.
 - Every output channel has a buffer of its own, prepared for the maximum block size. An input
-  channel with one connection reads the source's buffer directly, one with several connections
-  gets a buffer that holds their sum, and one without a connection reads silence. Sources are
+  channel with connections gets a buffer that holds the sum of its sources, each scaled by the
+  level of its connection, and one without a connection reads silence. Sources are
   summed in a fixed order, so the result doesn't depend on the order of the edits.
 - Atomic pointers hand plans over. The control thread puts a new plan into `pending`. At the
   start of a block the audio thread takes it and puts the previous plan into one of two `retired`
@@ -163,7 +183,7 @@ One line per existing target. Add a line whenever a target is added.
 |---|---|---|
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
-| `daw_engine` | The audio graph: nodes, connections, processing order, render plans and their handover to the audio thread | nothing but the standard library |
+| `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_platform` | Platform layer: where the shipped config files are | `daw_juce` |
 | `daw_app` | The application without `main()`: config files, language files, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()` and the shipped config files | `daw_app`, `daw_platform` |

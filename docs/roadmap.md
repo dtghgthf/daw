@@ -31,7 +31,12 @@ Each point says when it has to be solved at the latest, where that is known.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
-- Routing changes can click; ramps are planned in architecture.md. Before the first live use.
+- Removing a node removes its connections without a fade, and a change of audio device drops
+  connections to missing channels at once; both can click. Before the first live use.
+- A connection that fades out still counts for the cycle check until it is removed (the ramp
+  length plus up to 100 ms), so connecting the reverse direction right after a disconnect is
+  rejected as a cycle in that time. With the first view that connects nodes other than hardware
+  channels.
 - No test fails if `Graph::commit` goes back to collecting retired plans before it submits the new
   plan, the order that 945bab7 fixed. A test would need a hook in the audio code just for testing.
   The owner hasn't decided whether to accept this gap.

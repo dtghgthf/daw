@@ -8,8 +8,9 @@ namespace daw {
 
 namespace {
 
-// How often plans the audio thread no longer uses are deleted, and removed nodes with them. The
-// collection is cheap; the interval only decides how long that memory stays in use.
+// How often connections that have faded out are removed, and plans the audio thread no longer uses
+// are deleted, and removed nodes with them. Both are cheap; the interval decides how long a
+// disconnected connection stays in the plan after its fade and how long that memory stays in use.
 constexpr int collectionIntervalMs = 100;
 
 juce::StringArray limited(juce::StringArray names) {

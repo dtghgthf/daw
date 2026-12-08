@@ -16,7 +16,7 @@ std::optional<std::vector<NodeId>> processingOrder(const GraphModel& model) {
     for (const auto& [id, node] : model.nodes)
         unorderedSources[id] = 0;
 
-    for (const Connection& connection : model.connections) {
+    for (const auto& [connection, state] : model.connections) {
         ++unorderedSources[connection.destination.node];
         destinations[connection.source.node].push_back(connection.destination.node);
     }

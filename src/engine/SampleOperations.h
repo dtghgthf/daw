@@ -25,4 +25,10 @@ inline void addSamples(float* destination, const float* source, int numSamples) 
         destination[i] += source[i];
 }
 
+inline void addScaledSamples(float* destination, const float* source, float factor,
+                             int numSamples) noexcept [[clang::nonblocking]] {
+    for (int i = 0; i < numSamples; ++i)
+        destination[i] += factor * source[i];
+}
+
 } // namespace daw

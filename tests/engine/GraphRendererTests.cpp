@@ -50,10 +50,12 @@ std::unique_ptr<RenderPlan> planWithGain(float gain) {
     model.nodes[gainNode] = {
         .numInputs = 1, .numOutputs = 1, .processor = std::make_shared<GainNode>(1, gain)};
     model.connections = {
-        {.source = {.node = model.hardwareInput, .channel = 0},
-         .destination = {.node = gainNode, .channel = 0}},
-        {.source = {.node = gainNode, .channel = 0},
-         .destination = {.node = model.hardwareOutput, .channel = 0}},
+        {{.source = {.node = model.hardwareInput, .channel = 0},
+          .destination = {.node = gainNode, .channel = 0}},
+         fullLevel()},
+        {{.source = {.node = gainNode, .channel = 0},
+          .destination = {.node = model.hardwareOutput, .channel = 0}},
+         fullLevel()},
     };
 
     std::unique_ptr<RenderPlan> plan;

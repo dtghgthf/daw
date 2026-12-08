@@ -54,7 +54,10 @@ private:
     DeviceCallback callback;
     juce::AudioDeviceManager deviceManager;
     juce::ChangeBroadcaster changes;
-    juce::TimedCallback collection{[this] { renderer.collectRetiredPlans(); }};
+    juce::TimedCallback collection{[this] {
+        graph.removeSilentConnections();
+        renderer.collectRetiredPlans();
+    }};
 };
 
 } // namespace daw

@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "engine/ConnectionLevel.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
 #include "support/AudioComparison.h"
@@ -14,7 +15,10 @@
 #include <cstddef>
 #include <functional>
 #include <limits>
+#include <memory>
+#include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace daw::test {
@@ -56,8 +60,24 @@ inline juce::AudioBuffer<float> renderInBlocks(GraphRenderer& renderer,
     return output;
 }
 
+// A connection at level 1 for a model built by hand. With a ramp length of 0 it plays at full
+// level from the first sample.
+inline ConnectionState fullLevel() {
+    auto ramp = std::make_shared<ConnectionLevel>();
+    ramp->setTarget(1.0f);
+    return {.id = {}, .level = 1.0f, .fadingOut = false, .ramp = std::move(ramp)};
+}
+
 inline void requireConnection(Graph& graph, OutputChannel source, InputChannel destination) {
     REQUIRE(graph.connect(source, destination) == GraphResult::ok);
+}
+
+// The id of the connection from source to destination, which must exist.
+inline ConnectionId requireConnectionId(const Graph& graph, OutputChannel source,
+                                        InputChannel destination) {
+    const std::optional<ConnectionId> id = graph.connectionId(source, destination);
+    REQUIRE(id.has_value());
+    return id.value_or(ConnectionId{});
 }
 
 inline void checkAudio(const juce::AudioBuffer<float>& expected,

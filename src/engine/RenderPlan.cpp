@@ -2,6 +2,7 @@
 
 #include "engine/RenderPlan.h"
 
+#include "engine/ConnectionLevel.h"
 #include "engine/Node.h"
 #include "engine/SampleOperations.h"
 
@@ -14,39 +15,36 @@ namespace daw {
 
 namespace {
 
-// Only hardware channels can be missing: the channel counts of other nodes never change.
-bool channelsExist(const GraphModel& model, const Connection& connection) {
-    return connection.source.channel < model.nodes.at(connection.source.node).numOutputs &&
-           connection.destination.channel < model.nodes.at(connection.destination.node).numInputs;
-}
+struct ConnectedSource {
+    OutputChannel channel;
+    ConnectionLevel* level = nullptr;
+};
 
 // The sources of every connected input channel, in the order of GraphModel::connections.
-std::map<InputChannel, std::vector<OutputChannel>> sourcesByInput(const GraphModel& model) {
-    std::map<InputChannel, std::vector<OutputChannel>> sources;
-    for (const Connection& connection : model.connections) {
-        if (channelsExist(model, connection))
-            sources[connection.destination].push_back(connection.source);
+std::map<InputChannel, std::vector<ConnectedSource>> sourcesByInput(const GraphModel& model) {
+    std::map<InputChannel, std::vector<ConnectedSource>> sources;
+    for (const auto& [connection, state] : model.connections) {
+        if (channelsExist(model, connection)) {
+            sources[connection.destination].push_back(
+                {.channel = connection.source, .level = state.ramp.get()});
+        }
     }
     return sources;
 }
 
-// One for silence, one per output channel and one per input channel with several sources.
+// One for silence, one per output channel and one per connected input channel.
 std::size_t countBuffers(const GraphModel& model,
-                         const std::map<InputChannel, std::vector<OutputChannel>>& sourcesOf) {
-    std::size_t count = 1;
+                         const std::map<InputChannel, std::vector<ConnectedSource>>& sourcesOf) {
+    std::size_t count = 1 + sourcesOf.size();
     for (const auto& [id, node] : model.nodes)
         count += static_cast<std::size_t>(node.numOutputs);
-    for (const auto& [input, sources] : sourcesOf) {
-        if (sources.size() > 1)
-            ++count;
-    }
     return count;
 }
 
 } // namespace
 
 RenderPlan::RenderPlan(const GraphModel& model, std::span<const NodeId> order)
-    : maxBlockSize(model.maxBlockSize) {
+    : maxBlockSize(model.maxBlockSize), rampLength(model.rampLength) {
     const auto sourcesOf = sourcesByInput(model);
     memory.assign(countBuffers(model, sourcesOf) * static_cast<std::size_t>(maxBlockSize), 0.0f);
 
@@ -65,21 +63,25 @@ RenderPlan::RenderPlan(const GraphModel& model, std::span<const NodeId> order)
             outputBuffers[{.node = id, .channel = channel}] = newBuffer();
     }
 
-    // The buffer an input channel reads. A channel with several sources adds its Sum to sums.
+    // The buffer an input channel reads. A connected channel adds its Sum to sums.
     const auto inputBuffer = [&](InputChannel input, std::vector<Sum>& sums) -> const float* {
         const auto found = sourcesOf.find(input);
         if (found == sourcesOf.end())
             return silence;
 
-        if (found->second.size() == 1)
-            return outputBuffers.at(found->second.front());
-
         Sum sum{.destination = newBuffer(), .sources = {}};
-        for (const OutputChannel& source : found->second)
-            sum.sources.push_back(outputBuffers.at(source));
+        for (const ConnectedSource& source : found->second) {
+            sum.sources.push_back(
+                {.buffer = outputBuffers.at(source.channel), .level = source.level});
+        }
         sums.push_back(std::move(sum));
         return sums.back().destination;
     };
+
+    for (const auto& [connection, state] : model.connections) {
+        if (channelsExist(model, connection))
+            levels.push_back(state.ramp);
+    }
 
     for (int channel = 0; channel < model.nodes.at(model.hardwareInput).numOutputs; ++channel) {
         hardwareInputBuffers.push_back(
@@ -116,12 +118,12 @@ void RenderPlan::render(std::span<const float* const> hardwareInputs,
     }
 }
 
-void RenderPlan::computeSums(const std::vector<Sum>& sums, int numSamples) noexcept
+void RenderPlan::computeSums(const std::vector<Sum>& sums, int numSamples) const noexcept
     [[clang::nonblocking]] {
     for (const Sum& sum : sums) {
-        copySamples(sum.destination, sum.sources.front(), numSamples);
-        for (const float* source : std::span(sum.sources).subspan(1))
-            addSamples(sum.destination, source, numSamples);
+        clearSamples(sum.destination, numSamples);
+        for (const Source& source : sum.sources)
+            source.level->addScaled(sum.destination, source.buffer, numSamples, rampLength);
     }
 }
 
