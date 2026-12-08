@@ -10,6 +10,8 @@
         "config.missingTypeface": "{file} names a typeface at {detail} that isn't installed. The shipped typeface is used instead.",
         "typeface.cannotLoad": "{file} can't be loaded as a typeface. A system typeface is shown in its place.",
         "device.openFailed": "The audio device can't be opened ({detail}). Choose another device or other values in the settings.",
+        "device.lost": "{device} isn't available any more. It opens again as soon as it's connected.",
+        "device.reopened": "{device} is running again.",
         "message.close": "Close",
         "app.microphonePermission": "The inputs of your audio interface are played through its outputs.",
         "menu.settings": "Settings\u2026",
@@ -38,7 +40,7 @@
         "settings.noChannels": "No channels",
         "settings.statusClosed": "No device is open. Choose an input or an output device.",
         "settings.statusOpen": "The device is running.",
-        "settings.statusLost": "{device} isn't available. Connect it, or choose another device."
+        "settings.statusLost": "{device} isn't available. It opens again as soon as it's connected, or you choose another device."
     },
     "juce": {}
 }

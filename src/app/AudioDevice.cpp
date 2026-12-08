@@ -32,13 +32,19 @@ juce::StringArray limited(juce::StringArray names) {
 } // namespace
 
 AudioDevice::AudioDevice(std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes,
-                         juce::AudioIODeviceCallback& deviceCallback)
-    : types(std::move(deviceTypes)), callback(&deviceCallback) {
-    for (const auto& type : types)
+                         juce::AudioIODeviceCallback& deviceCallback, DeviceEvents deviceEvents)
+    : types(std::move(deviceTypes)), callback(&deviceCallback), events(std::move(deviceEvents)) {
+    for (const auto& type : types) {
         type->scanForDevices();
+        type->addListener(this);
+    }
 }
 
-AudioDevice::~AudioDevice() { close(); }
+AudioDevice::~AudioDevice() {
+    for (const auto& type : types)
+        type->removeListener(this);
+    close();
+}
 
 DeviceChoice AudioDevice::defaultChoice() const {
     for (const auto& type : types) {
@@ -110,6 +116,30 @@ void AudioDevice::close() {
     device = nullptr;
     errorText.clear();
     currentStatus = DeviceStatus::closed;
+}
+
+void AudioDevice::reopenIfStopped() {
+    if (currentStatus != DeviceStatus::open || device->isPlaying())
+        return;
+    // The last choice holds the values the device ran with, not the ones it failed to restart at.
+    open(chosen);
+    events(DeviceEvent::reopened);
+}
+
+void AudioDevice::audioDeviceListChanged() {
+    const bool complete = missingDevices().isEmpty();
+    if (currentStatus == DeviceStatus::lost && complete) {
+        open(chosen);
+        events(DeviceEvent::reopened);
+    } else if (currentStatus != DeviceStatus::lost && currentStatus != DeviceStatus::closed &&
+               !complete) {
+        chosen = choice();
+        close();
+        currentStatus = DeviceStatus::lost;
+        events(DeviceEvent::lost);
+    } else {
+        events(DeviceEvent::listChanged);
+    }
 }
 
 DeviceChoice AudioDevice::choice() {

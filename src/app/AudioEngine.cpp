@@ -10,19 +10,21 @@ namespace daw {
 
 namespace {
 
-// How often the graph follows a restart of the device, connections that have faded out are
-// removed, and plans the audio thread no longer uses are deleted, and removed nodes with them. All
-// are cheap; the interval decides how long a disconnected connection stays in the plan after its
-// fade and how long that memory stays in use.
+// How often a device that stopped by itself is opened again, the graph follows a restart of the
+// device, connections that have faded out are removed, and plans the audio thread no longer uses
+// are deleted, and removed nodes with them. All are cheap; the interval decides how long a
+// disconnected connection stays in the plan after its fade and how long that memory stays in use.
 constexpr int timerIntervalMs = 100;
 
 } // namespace
 
 AudioEngine::AudioEngine(const EngineConfig& config,
-                         std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes)
+                         std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes,
+                         DeviceEvents deviceEvents)
     : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1, .rampLength = 0},
             renderer),
-      callback(renderer), device(std::move(deviceTypes), callback),
+      callback(renderer), events(std::move(deviceEvents)),
+      device(std::move(deviceTypes), callback, [this](DeviceEvent event) { deviceEvent(event); }),
       rampMilliseconds(config.rampMilliseconds) {
     timer.startTimer(timerIntervalMs);
 }
@@ -74,6 +76,13 @@ GraphResult AudioEngine::setLevelDecibels(int input, int output, double decibels
         return GraphResult::notConnected;
 
     return graph.setLevel(*id, static_cast<float>(std::pow(10.0, decibels / 20.0)));
+}
+
+void AudioEngine::deviceEvent(DeviceEvent event) {
+    followDevice();
+    changes.sendChangeMessage();
+    if (events)
+        events(event);
 }
 
 std::optional<ConnectionId> AudioEngine::connectionId(int input, int output) const {

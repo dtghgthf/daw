@@ -4,6 +4,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -36,16 +37,31 @@ enum class DeviceStatus {
     lost,
 };
 
+// What happened to the device without being asked.
+enum class DeviceEvent {
+    // The list of devices changed; the chosen ones are as present or missing as before.
+    listChanged,
+    // A chosen device left the list. The device is closed, the choice stays.
+    lost,
+    // The device was opened again after it came back or stopped by itself. status() tells whether
+    // it runs.
+    reopened,
+};
+
+using DeviceEvents = std::function<void(DeviceEvent)>;
+
 // Opens and closes the audio device with JUCE's device types, without JUCE's AudioDeviceManager,
 // whose audio callback locks and allocates (docs/architecture.md, section The audio device). Input
-// and output can be different devices of one type. All methods run on the message thread.
-class AudioDevice final {
+// and output can be different devices of one type. A chosen device that leaves the list is closed
+// and opened again with the same choice when it comes back. All methods run on the message thread.
+class AudioDevice final : private juce::AudioIODeviceType::Listener {
 public:
-    // The callback receives the audio of every device this object opens.
+    // The callback receives the audio of every device this object opens. events receives what
+    // happens to the device without being asked.
     AudioDevice(std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes,
-                juce::AudioIODeviceCallback& deviceCallback);
+                juce::AudioIODeviceCallback& deviceCallback, DeviceEvents deviceEvents);
     // Stops the device before it is closed.
-    ~AudioDevice();
+    ~AudioDevice() override;
 
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;
@@ -63,6 +79,10 @@ public:
     DeviceStatus open(const DeviceChoice& choice);
     // Stops and closes the device. The choice stays.
     void close();
+    // Opens the device again with the last choice if it stopped by itself, as when the system
+    // changed its sample rate and it couldn't start again. JUCE doesn't report every such stop,
+    // so the owner calls this regularly.
+    void reopenIfStopped();
 
     [[nodiscard]] DeviceStatus status() const { return currentStatus; }
     // JUCE's message while the status is failed.
@@ -85,11 +105,13 @@ public:
     [[nodiscard]] juce::StringArray outputChannelNames();
 
 private:
+    void audioDeviceListChanged() override;
     [[nodiscard]] juce::AudioIODeviceType* findType(const juce::String& name) const;
     void stop();
 
     std::vector<std::unique_ptr<juce::AudioIODeviceType>> types;
     juce::AudioIODeviceCallback* callback;
+    DeviceEvents events;
     std::unique_ptr<juce::AudioIODevice> device;
     DeviceChoice chosen;
     DeviceStatus currentStatus = DeviceStatus::closed;

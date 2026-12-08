@@ -31,6 +31,9 @@ public:
     // physical output, inactive outputs silent. Returns false without calling back if the device
     // isn't playing.
     bool process(const juce::AudioBuffer<float>& input, juce::AudioBuffer<float>& output);
+    // Stops as a device does that can't start again after the system changed it: the callback is
+    // told, and nobody else.
+    void stopByItself();
 
     juce::StringArray getOutputChannelNames() override;
     juce::StringArray getInputChannelNames() override;

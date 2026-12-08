@@ -21,8 +21,11 @@ namespace daw {
 // the control thread of the graph.
 class AudioEngine final {
 public:
+    // events receives what happens to the device without being asked, after the graph has
+    // followed it.
     AudioEngine(const EngineConfig& config,
-                std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes);
+                std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes,
+                DeviceEvents events);
     // Stops the device before the graph and the renderer are deleted.
     ~AudioEngine();
 
@@ -38,8 +41,8 @@ public:
 
     [[nodiscard]] AudioDevice& devices();
 
-    // Sends a change message after a device was opened or failed to open, and after the graph has
-    // followed a restart of the device.
+    // Sends a change message after a device was opened or failed to open, after the graph has
+    // followed a restart of the device, and with every device event.
     [[nodiscard]] juce::ChangeBroadcaster& deviceChanges();
 
     // Whether hardware input `input` feeds hardware output `output`.
@@ -63,6 +66,7 @@ private:
     // If the device started since the last call, the graph takes its channel counts, block size
     // and sample rate.
     void followDevice();
+    void deviceEvent(DeviceEvent event);
     [[nodiscard]] std::optional<ConnectionId> connectionId(int input, int output) const;
 
     // Declared in this order so that they are deleted in the opposite one: the device first, the
@@ -70,10 +74,12 @@ private:
     GraphRenderer renderer;
     Graph graph;
     DeviceCallback callback;
+    DeviceEvents events;
     AudioDevice device;
     juce::ChangeBroadcaster changes;
     double rampMilliseconds;
     juce::TimedCallback timer{[this] {
+        device.reopenIfStopped();
         followDevice();
         graph.removeSilentConnections();
         renderer.collectRetiredPlans();

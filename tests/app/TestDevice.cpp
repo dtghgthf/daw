@@ -66,6 +66,11 @@ bool TestDevice::process(const juce::AudioBuffer<float>& input, juce::AudioBuffe
     return true;
 }
 
+void TestDevice::stopByItself() {
+    type->record(getName() + " stopped by itself");
+    std::exchange(callback, nullptr)->audioDeviceStopped();
+}
+
 juce::StringArray TestDevice::getOutputChannelNames() { return numberedNames("Out ", outputCount); }
 
 juce::StringArray TestDevice::getInputChannelNames() { return numberedNames("In ", inputCount); }

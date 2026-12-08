@@ -65,7 +65,8 @@ public:
         testType = owned.get();
         testType->addDevice("Interface", 4, 4);
         testType->addDevice("Speakers", 0, 2);
-        audioEngine = std::make_unique<AudioEngine>(EngineConfig{}, typesWith(std::move(owned)));
+        audioEngine =
+            std::make_unique<AudioEngine>(EngineConfig{}, typesWith(std::move(owned)), nullptr);
         REQUIRE(audioEngine->openDefaultDevice() == DeviceStatus::open);
         settings = std::make_unique<DeviceSettings>(*audioEngine, language, theme);
         settings->setSize(560, 640);

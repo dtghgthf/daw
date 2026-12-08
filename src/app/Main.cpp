@@ -79,7 +79,8 @@ public:
             problems.add(describeConfigError(language, controlsFile, error));
         }
 
-        engine = std::make_unique<AudioEngine>(engineConfig, createAudioDeviceTypes());
+        engine = std::make_unique<AudioEngine>(engineConfig, createAudioDeviceTypes(),
+                                               [this](DeviceEvent event) { deviceEvent(event); });
         if (engine->openDefaultDevice() == DeviceStatus::failed)
             problems.add(
                 language.text("device.openFailed").replace("{detail}", engine->devices().error()));
@@ -126,6 +127,24 @@ private:
             settingsWindow = std::make_unique<SettingsWindow>(*engine, language, theme);
         settingsWindow->setVisible(true);
         settingsWindow->toFront(true);
+    }
+
+    // A message about a device that was lost or opened again; the settings show the rest.
+    void deviceEvent(DeviceEvent event) {
+        AudioDevice& device = engine->devices();
+        if (event == DeviceEvent::lost) {
+            showProblems({language.text("device.lost")
+                              .replace("{device}", device.missingDevices().joinIntoString(", "))});
+        } else if (event == DeviceEvent::reopened && device.status() == DeviceStatus::open) {
+            const DeviceChoice choice = device.choice();
+            juce::StringArray names{choice.input, choice.output};
+            names.removeEmptyStrings();
+            names.removeDuplicates(false);
+            showProblems(
+                {language.text("device.reopened").replace("{device}", names.joinIntoString(", "))});
+        } else if (event == DeviceEvent::reopened && device.status() == DeviceStatus::failed) {
+            showProblems({language.text("device.openFailed").replace("{detail}", device.error())});
+        }
     }
 
     void applyTheme() {
