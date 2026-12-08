@@ -50,8 +50,8 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   value can't stop the audio thread. Values above the limits in `EngineLimits.h` (1024 channels per
   node and per hardware direction, a block size of 8192) are lowered to them, so that a render
   plan can't reserve memory without bound.
-- Node removals and device changes take effect at a block boundary without a ramp, so they can
-  click (roadmap.md).
+- A removed node is gone for the edits at once: it can't be connected or removed again. Its
+  connections fade out, and it keeps processing until they are silent (see below).
 
 ### Connection levels and ramps
 
@@ -68,10 +68,11 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   starting from the current value. Because the object outlives a plan change, a ramp carries on
   when a new plan takes over.
 - A new connection fades in from 0. A disconnected connection fades out and stays in the render
-  plan until the audio thread reports that it has reached 0; `Graph::removeSilentConnections`, which
-  `AudioEngine` calls with the collection of retired plans, then removes it with a new plan.
-  Without audio processing, the connection waits silently and fades out from where it was once
-  processing starts again.
+  plan until the audio thread reports that it has reached 0; `Graph::removeFadedOut`, which
+  `AudioEngine` calls with the collection of retired plans, then removes it with a new plan,
+  together with every removed node that has no connection left. A removed node without
+  connections leaves with the next commit. Without audio processing, the connection waits
+  silently and fades out from where it was once processing starts again.
 - The ramp length comes from the engine config file in milliseconds (`config/engine/`, shipped
   value 10 ms) and reaches the graph in samples with `changeSettings`. 0 switches at once.
 
@@ -101,7 +102,7 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 ### The audio device
 
 - The control thread of the graph is JUCE's message thread. `AudioEngine` in `src/app` owns the
-  audio device, the graph and the renderer. When it is deleted, it stops the device callback
+  audio device, the graph and the renderer. When it is deleted, it fades out and stops the device
   first, then deletes the graph and the renderer last.
 - `AudioDevice` opens the device with JUCE's device types directly, without JUCE's
   `AudioDeviceManager`, whose audio callback locks and allocates. Input and output can be
@@ -116,6 +117,13 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   it every 100 ms, and the graph takes the new channel counts and block size with
   `changeSettings` and a commit. Until the new plan arrives, the old one plays on; it copes with
   other channel counts and block sizes.
+- The outputs fade in over the ramp length of the engine config whenever the device starts, also
+  after a restart by the system. Before the application stops the device itself, for another
+  device, sample rate, block size or channels or when it quits, `DeviceCallback` fades all
+  outputs out with a `LevelRamp` of its own (`LevelRamp::scale`). The message thread waits until
+  the audio thread reports silence, at most 100 ms, in case the device stopped calling back
+  without saying so; a longer fade is cut short. A device that is lost or that the system stops is cut off without a fade: it
+  no longer calls back, or the application learns of the stop afterwards.
 - A chosen device that leaves the list of its type is closed. The choice stays, with the sample
   rate, block size and channels the device ran with, and the device opens again with it when it is
   back in the list. The routing stays in the graph meanwhile. The same timer opens a device again

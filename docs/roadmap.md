@@ -9,13 +9,12 @@ the git history.
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI. Its remaining steps, in this order:
-   1. Fades when a node is removed and when the device changes.
-   2. Channel strips as nodes of the graph.
-   3. The solo bus.
-   4. The mixer view.
-   5. Routing to buses and hardware outputs, with sends.
-   6. Saving and loading the setup.
-   7. The design's motion.
+   1. Channel strips as nodes of the graph.
+   2. The solo bus.
+   3. The mixer view.
+   4. Routing to buses and hardware outputs, with sends.
+   5. Saving and loading the setup.
+   6. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 
@@ -30,8 +29,12 @@ Each point says when it has to be solved at the latest, where that is known.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
-- Removing a node removes its connections without a fade, and a change of audio device drops
-  connections to missing channels at once; both can click. Before the first live use.
+- A device that is lost, or that the system stops or restarts after a change of its sample rate
+  or block size, is cut off without a fade (architecture.md, section The audio device). Nothing
+  decides yet whether that is accepted. Before the first live use.
+- Before a stop of the audio device, the message thread waits at most 100 ms for the fade-out, so
+  a ramp length near or above 100 ms in the engine config is cut short and can click. Nothing
+  decides yet whether the wait should follow the ramp length. With the config system.
 - A connection that fades out still counts for the cycle check until it is removed (the ramp
   length plus up to 100 ms), so connecting the reverse direction right after a disconnect is
   rejected as a cycle in that time. With the first view that connects nodes other than hardware
@@ -98,7 +101,8 @@ Each point says when it has to be solved at the latest, where that is known.
 - `AudioEngine` and the device settings are tested with a test device only. How the CoreAudio
   device behaves when it is unplugged, when the system changes its sample rate and when it can't
   start again can only be checked by hand with a real interface, and the owner hasn't done it yet.
-  Neither has anyone tried ⌘, for Settings… in the running application. Before the first
+  Neither has anyone tried ⌘, for Settings… in the running application, nor listened for clicks
+  when a device setting changes or the application quits while sound plays. Before the first
   live use.
 
 ### Tests and tooling
