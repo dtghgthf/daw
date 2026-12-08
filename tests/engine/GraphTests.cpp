@@ -222,6 +222,44 @@ TEST_CASE("Only nodes that exist and aren't hardware can be removed", "[engine][
     CHECK(graph.removeNode(gain) == GraphResult::unknownNode);
 }
 
+TEST_CASE("A removed node can't be connected or removed again while it fades out",
+          "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph(stereo, renderer);
+    const NodeId in = graph.hardwareInputNode();
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId gain = graph.addNode(std::make_unique<GainNode>(1, 0.5f));
+    requireConnection(graph, {.node = gain, .channel = 0}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    REQUIRE(graph.removeNode(gain) == GraphResult::ok);
+    CHECK(!graph.isConnected({.node = gain, .channel = 0}, {.node = out, .channel = 0}));
+    CHECK(graph.connect({.node = in, .channel = 0}, {.node = gain, .channel = 0}) ==
+          GraphResult::unknownNode);
+    CHECK(graph.removeNode(gain) == GraphResult::unknownNode);
+}
+
+TEST_CASE("A removed node whose connections fade out stays until they are silent",
+          "[engine][graph]") {
+    int destructions = 0;
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 64, .rampLength = 16},
+                renderer);
+    const NodeId out = graph.hardwareOutputNode();
+    const NodeId node = graph.addNode(std::make_unique<CountedNode>(destructions));
+    requireConnection(graph, {.node = node, .channel = 0}, {.node = out, .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+    REQUIRE(graph.disconnect({.node = node, .channel = 0}, {.node = out, .channel = 0}) ==
+            GraphResult::ok);
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    REQUIRE(graph.removeNode(node) == GraphResult::ok);
+    REQUIRE(graph.commit() == GraphResult::ok);
+    graph.removeFadedOut();
+    renderer.collectRetiredPlans();
+    CHECK(destructions == 0);
+}
+
 TEST_CASE("Edits take effect with commit", "[engine][graph]") {
     GraphRenderer renderer;
     Graph graph(stereo, renderer);

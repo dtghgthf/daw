@@ -30,7 +30,7 @@ void changeLevelOrConnection(Graph& graph, int change) {
         REQUIRE(graph.disconnect(source, destination) == GraphResult::ok);
         REQUIRE(graph.commit() == GraphResult::ok);
     }
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
 }
 
 } // namespace
@@ -68,6 +68,7 @@ TEST_CASE("The graph can change while the audio thread renders", "[engine][threa
 
             REQUIRE(graph.removeNode(node) == GraphResult::ok);
             REQUIRE(graph.commit() == GraphResult::ok);
+            graph.removeFadedOut();
         }
 
         stop = true;

@@ -52,13 +52,22 @@ GraphResult Graph::removeNode(NodeId node) {
     if (node == edited.hardwareInput || node == edited.hardwareOutput)
         return GraphResult::hardwareNodeCannotBeRemoved;
 
-    if (edited.nodes.erase(node) == 0)
+    const auto found = edited.nodes.find(node);
+    if (found == edited.nodes.end() || found->second.removed)
         return GraphResult::unknownNode;
 
-    std::erase_if(edited.connections, [node](const auto& entry) {
-        const Connection& connection = entry.first;
-        return connection.source.node == node || connection.destination.node == node;
-    });
+    // A connection that already fades out can still be heard until it is silent.
+    bool connected = false;
+    for (auto& [connection, state] : edited.connections) {
+        if (connection.source.node == node || connection.destination.node == node) {
+            connected = true;
+            state.fadingOut = true;
+        }
+    }
+    if (connected)
+        found->second.removed = true;
+    else
+        edited.nodes.erase(found);
     return GraphResult::ok;
 }
 
@@ -152,7 +161,7 @@ GraphResult Graph::commit() {
     return GraphResult::ok;
 }
 
-void Graph::removeSilentConnections() {
+void Graph::removeFadedOut() {
     const auto silent = [this](const auto& entry) {
         const auto& [connection, state] = entry;
         return state.fadingOut &&
@@ -164,8 +173,6 @@ void Graph::removeSilentConnections() {
         if (silent(entry))
             removed.push_back(entry.first);
     }
-    if (removed.empty())
-        return;
 
     for (const Connection& connection : removed) {
         committed.connections.erase(connection);
@@ -176,6 +183,26 @@ void Graph::removeSilentConnections() {
             edited.connections.erase(found);
         }
     }
+
+    const auto hasConnection = [](const GraphModel& model, NodeId node) {
+        return std::ranges::any_of(model.connections, [node](const auto& entry) {
+            const Connection& connection = entry.first;
+            return connection.source.node == node || connection.destination.node == node;
+        });
+    };
+    std::vector<NodeId> removedNodes;
+    for (const auto& [id, node] : committed.nodes) {
+        if (node.removed && !hasConnection(committed, id))
+            removedNodes.push_back(id);
+    }
+    for (const NodeId id : removedNodes) {
+        committed.nodes.erase(id);
+        // The edits can't connect a removed node, so it has no connection there either.
+        edited.nodes.erase(id);
+    }
+
+    if (removed.empty() && removedNodes.empty())
+        return;
 
     // Removing connections can't form a cycle, so there is always an order.
     if (const std::optional<std::vector<NodeId>> order = processingOrder(committed))
@@ -199,8 +226,10 @@ ConnectionState* Graph::findConnection(ConnectionId connection) {
 GraphResult Graph::checkChannels(OutputChannel source, InputChannel destination) const {
     const auto sourceNode = edited.nodes.find(source.node);
     const auto destinationNode = edited.nodes.find(destination.node);
-    if (sourceNode == edited.nodes.end() || destinationNode == edited.nodes.end())
+    if (sourceNode == edited.nodes.end() || destinationNode == edited.nodes.end() ||
+        sourceNode->second.removed || destinationNode->second.removed) {
         return GraphResult::unknownNode;
+    }
 
     const bool sourceExists = source.channel >= 0 && source.channel < sourceNode->second.numOutputs;
     const bool destinationExists =

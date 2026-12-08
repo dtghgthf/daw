@@ -86,7 +86,7 @@ public:
     // Called before every block: lowers a level after a quarter, disconnects after half and
     // connects after three quarters.
     void change(int position) {
-        graph.removeSilentConnections();
+        graph.removeFadedOut();
         if (in0ToOut0.size() == 1 && position >= numSamples / 4)
             lowerLevel(position);
         else if (in1ToOut1.size() == 1 && position >= numSamples / 2)
@@ -196,6 +196,55 @@ TEST_CASE("A routing change while rendering matches the reference", "[engine][re
     const ReferenceCheck check = checkAgainstReference(
         rendered, sampleRate, "graph-routing-change", defaultReferenceDirectories(),
         defaultTolerance, referenceModeFromEnvironment());
+    INFO(check.message);
+    CHECK(check.passed);
+}
+
+// A node is removed while rendering. Its connections fade out with it, so its output reaches the
+// hardware output scaled by both ramps: the one into the node and the one out of it. Like the
+// routing change above, the render is checked against a computed expectation first.
+TEST_CASE("A removed node fades out through its connections", "[engine][render]") {
+    constexpr double sampleRate = 48000.0;
+    constexpr int numSamples = 1024;
+    constexpr int rampLength = 96;
+    constexpr std::array blockSizes{64, 1, 256, 100, 300, 37};
+
+    GraphRenderer renderer;
+    Graph graph(
+        {.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 256, .rampLength = rampLength},
+        renderer);
+    const NodeId node = graph.addNode(std::make_unique<GainNode>(1, 1.0f));
+    requireConnection(graph, {.node = graph.hardwareInputNode(), .channel = 0},
+                      {.node = node, .channel = 0});
+    requireConnection(graph, {.node = node, .channel = 0},
+                      {.node = graph.hardwareOutputNode(), .channel = 0});
+    REQUIRE(graph.commit() == GraphResult::ok);
+
+    int removal = -1;
+    const auto remove = [&graph, node, &removal](int position) {
+        graph.removeFadedOut();
+        if (removal < 0 && position >= numSamples / 4) {
+            REQUIRE(graph.removeNode(node) == GraphResult::ok);
+            REQUIRE(graph.commit() == GraphResult::ok);
+            removal = position;
+        }
+    };
+    const auto input = makeTestSignal(1, numSamples);
+    const auto rendered = renderInBlocks(renderer, input, 1, blockSizes, remove);
+
+    std::vector<float> curve =
+        levelCurve({{.position = 0, .target = 1.0f}, {.position = removal, .target = 0.0f}},
+                   rampLength, numSamples);
+    for (float& level : curve)
+        level *= level;
+    juce::AudioBuffer<float> expected(1, numSamples);
+    expected.clear();
+    addWithCurve(expected, 0, input, 0, curve);
+    checkAudio(expected, rendered);
+
+    const ReferenceCheck check = checkAgainstReference(
+        rendered, sampleRate, "graph-node-removal", defaultReferenceDirectories(), defaultTolerance,
+        referenceModeFromEnvironment());
     INFO(check.message);
     CHECK(check.passed);
 }

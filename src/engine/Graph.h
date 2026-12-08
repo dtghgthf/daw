@@ -44,7 +44,8 @@ enum class GraphResult {
 //
 // Every connection has a level, which ramps to every new value over rampLength samples. A new
 // connection fades in from 0. A disconnected connection fades out first and stays in the render
-// plan until it is silent; removeSilentConnections() then removes it.
+// plan until it is silent; removeFadedOut() then removes it. A removed node fades out the same
+// way, through its connections.
 class Graph {
 public:
     // graphRenderer receives the render plans and must outlive the graph.
@@ -68,7 +69,9 @@ public:
     // node must not be empty. Its id is valid once commit() succeeds.
     NodeId addNode(std::unique_ptr<Node> node);
 
-    // Removes the node together with all of its connections.
+    // Removes the node together with all of its connections. The connections fade out first, and
+    // the node keeps processing until removeFadedOut() finds them silent. Its id is unknown to
+    // all edits at once.
     [[nodiscard]] GraphResult removeNode(NodeId node);
 
     // The new connection has level 1 (0 dB). Connecting a connection that is still fading out
@@ -93,9 +96,10 @@ public:
     [[nodiscard]] GraphResult commit();
 
     // Removes the connections that have faded out, together with those whose hardware channel
-    // doesn't exist, and hands the result to the audio thread. Call it regularly, for example
-    // with the collection of retired plans. Uncommitted edits stay uncommitted.
-    void removeSilentConnections();
+    // doesn't exist, then the removed nodes that have no connection left, and hands the result to
+    // the audio thread. Call it regularly, for example with the collection of retired plans.
+    // Uncommitted edits stay uncommitted.
+    void removeFadedOut();
 
 private:
     [[nodiscard]] GraphResult checkChannels(OutputChannel source, InputChannel destination) const;

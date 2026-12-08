@@ -65,6 +65,8 @@ struct GraphNode {
     int numOutputs = 0;
     // Empty for the hardware nodes: the render plan copies their audio from and to the device.
     std::shared_ptr<Node> processor;
+    // Removed, and kept until its connections have faded out. No new connection can reach it.
+    bool removed = false;
 };
 
 // The graph as plain data. Connections only refer to nodes that exist, and to channels that exist

@@ -81,7 +81,7 @@ private:
     juce::TimedCallback timer{[this] {
         device.reopenIfStopped();
         followDevice();
-        graph.removeSilentConnections();
+        graph.removeFadedOut();
         renderer.collectRetiredPlans();
     }};
 };

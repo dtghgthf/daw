@@ -98,12 +98,13 @@ TEST_CASE("Without a plan a null output is skipped", "[engine][renderer]") {
     checkAudio(silence, output);
 }
 
+// A node without connections leaves the graph at once when it is removed, without a fade.
 TEST_CASE("A plan the audio thread never took is deleted when the next one arrives",
           "[engine][renderer]") {
     int destructions = 0;
     GraphRenderer renderer;
     Graph graph(mono, renderer);
-    const NodeId node = addCountedNode(graph, destructions);
+    const NodeId node = graph.addNode(std::make_unique<CountedNode>(destructions));
     REQUIRE(graph.commit() == GraphResult::ok);
 
     REQUIRE(graph.removeNode(node) == GraphResult::ok);
@@ -116,7 +117,7 @@ TEST_CASE("A removed node lives until the audio thread no longer uses it", "[eng
     int destructions = 0;
     GraphRenderer renderer;
     Graph graph(mono, renderer);
-    const NodeId node = addCountedNode(graph, destructions);
+    const NodeId node = graph.addNode(std::make_unique<CountedNode>(destructions));
     REQUIRE(graph.commit() == GraphResult::ok);
     renderOneBlock(renderer);
 
@@ -127,6 +128,28 @@ TEST_CASE("A removed node lives until the audio thread no longer uses it", "[eng
     renderOneBlock(renderer);
     CHECK(destructions == 0); // the old plan is retired but not yet collected
 
+    renderer.collectRetiredPlans();
+    CHECK(destructions == 1);
+}
+
+TEST_CASE("A removed node with connections stays until they have faded out", "[engine][renderer]") {
+    int destructions = 0;
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 64, .rampLength = 16},
+                renderer);
+    const NodeId node = addCountedNode(graph, destructions);
+    REQUIRE(graph.commit() == GraphResult::ok);
+    renderOneBlock(renderer);
+
+    REQUIRE(graph.removeNode(node) == GraphResult::ok);
+    REQUIRE(graph.commit() == GraphResult::ok);
+    graph.removeFadedOut();
+    renderOneBlock(renderer); // fades the connections out
+    renderer.collectRetiredPlans();
+    CHECK(destructions == 0); // the fade wasn't rendered when removeFadedOut() looked
+
+    graph.removeFadedOut();
+    renderOneBlock(renderer);
     renderer.collectRetiredPlans();
     CHECK(destructions == 1);
 }

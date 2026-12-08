@@ -81,7 +81,7 @@ TEST_CASE("Connection ids are never reused", "[engine][level]") {
     REQUIRE(graph.disconnect(connection.source, connection.destination) == GraphResult::ok);
     REQUIRE(graph.commit() == GraphResult::ok);
     render(renderer);
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
 
     requireConnection(graph, connection.source, connection.destination);
     CHECK(requireId(graph, connection) != first);
@@ -153,11 +153,11 @@ TEST_CASE("A disconnected connection stays until it is silent", "[engine][level]
     REQUIRE(graph.commit() == GraphResult::ok);
 
     // The audio thread hasn't faded it out yet.
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
     CHECK(graph.level(id).has_value());
 
     render(renderer);
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
     CHECK_FALSE(graph.level(id).has_value());
 }
 
@@ -176,7 +176,7 @@ TEST_CASE("Setting a level during the fade-out doesn't stop it", "[engine][level
     checkAudio(firstInputOnFirstOutput(input, 0.0f),
                renderInBlocks(renderer, input, 2, blockSizes));
 
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
     CHECK_FALSE(graph.level(id).has_value());
 }
 
@@ -215,7 +215,7 @@ TEST_CASE("A connection made again after its fade-out fades in with the next com
 
     // Connected again but not committed while the silent connection is removed.
     REQUIRE(graph.connect(connection.source, connection.destination) == GraphResult::ok);
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
     CHECK(requireId(graph, connection) == id);
     REQUIRE(graph.commit() == GraphResult::ok);
 
@@ -236,7 +236,7 @@ TEST_CASE("A disconnected connection to a missing hardware channel is removed at
     REQUIRE(graph.disconnect(connection.source, connection.destination) == GraphResult::ok);
     REQUIRE(graph.commit() == GraphResult::ok);
 
-    graph.removeSilentConnections();
+    graph.removeFadedOut();
     CHECK_FALSE(graph.level(id).has_value());
 }
 
