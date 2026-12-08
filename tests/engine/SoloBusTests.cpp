@@ -179,6 +179,104 @@ TEST_CASE("Soloing the bus itself is rejected as a cycle", "[engine][solo]") {
 
 namespace {
 
+// A solo scene with a stereo main strip whose mix the bus plays while nothing is soloed.
+struct MainMixScene : SoloScene {
+    std::shared_ptr<ChannelStrip> main = std::make_shared<ChannelStrip>(2, loudestPanCentre);
+    NodeId mainNode = graph.addNode(main);
+};
+
+void playMainMix(MainMixScene& scene) {
+    REQUIRE(scene.soloBus.playMainMix(scene.mainNode, *scene.main) == GraphResult::ok);
+}
+
+bool playsMainMix(const MainMixScene& scene) {
+    return feeds(scene, scene.mainNode, scene.main->postFaderOutput(0), 0) &&
+           feeds(scene, scene.mainNode, scene.main->postFaderOutput(1), 1);
+}
+
+bool feedsAnyMainMix(const MainMixScene& scene) {
+    return feeds(scene, scene.mainNode, scene.main->postFaderOutput(0), 0) ||
+           feeds(scene, scene.mainNode, scene.main->postFaderOutput(1), 1);
+}
+
+} // namespace
+
+TEST_CASE("Without a solo the bus plays the main mix after its fader", "[engine][solo]") {
+    MainMixScene scene;
+    playMainMix(scene);
+    CHECK(playsMainMix(scene));
+    CHECK(!scene.soloBus.hasSolo());
+    CHECK(!scene.soloBus.isSoloed(scene.mainNode));
+}
+
+TEST_CASE("The first solo replaces the main mix and the last unsolo brings it back",
+          "[engine][solo]") {
+    MainMixScene scene;
+    playMainMix(scene);
+    REQUIRE(scene.soloBus.solo(scene.monoNode, *scene.mono) == GraphResult::ok);
+    CHECK(scene.soloBus.hasSolo());
+    CHECK(!feedsAnyMainMix(scene));
+
+    REQUIRE(scene.soloBus.solo(scene.stereoNode, *scene.stereo) == GraphResult::ok);
+    REQUIRE(scene.soloBus.unsolo(scene.monoNode) == GraphResult::ok);
+    CHECK(!feedsAnyMainMix(scene));
+
+    REQUIRE(scene.soloBus.unsolo(scene.stereoNode) == GraphResult::ok);
+    CHECK(!scene.soloBus.hasSolo());
+    CHECK(playsMainMix(scene));
+}
+
+TEST_CASE("Clearing unsolos every strip in one commit", "[engine][solo]") {
+    MainMixScene scene;
+    playMainMix(scene);
+    REQUIRE(scene.soloBus.solo(scene.monoNode, *scene.mono) == GraphResult::ok);
+    REQUIRE(scene.soloBus.solo(scene.stereoNode, *scene.stereo) == GraphResult::ok);
+
+    REQUIRE(scene.soloBus.clear() == GraphResult::ok);
+    CHECK(!scene.soloBus.hasSolo());
+    CHECK(!scene.soloBus.isSoloed(scene.monoNode));
+    CHECK(!scene.soloBus.isSoloed(scene.stereoNode));
+    CHECK(!feeds(scene, scene.monoNode, ChannelStrip::preFaderOutput(0), 0));
+    CHECK(!feeds(scene, scene.stereoNode, ChannelStrip::preFaderOutput(1), 1));
+    CHECK(playsMainMix(scene));
+
+    SECTION("Clearing without a solo changes nothing") {
+        CHECK(scene.soloBus.clear() == GraphResult::ok);
+        CHECK(playsMainMix(scene));
+    }
+}
+
+TEST_CASE("Switching the mode keeps the main mix while nothing is soloed", "[engine][solo]") {
+    MainMixScene scene;
+    playMainMix(scene);
+    REQUIRE(scene.soloBus.setMode(SoloMode::postFader) == GraphResult::ok);
+    CHECK(playsMainMix(scene));
+
+    REQUIRE(scene.soloBus.solo(scene.monoNode, *scene.mono) == GraphResult::ok);
+    REQUIRE(scene.soloBus.setMode(SoloMode::preFader) == GraphResult::ok);
+    CHECK(!feedsAnyMainMix(scene));
+}
+
+TEST_CASE("Choosing another main strip replaces the main mix", "[engine][solo]") {
+    MainMixScene scene;
+    playMainMix(scene);
+    REQUIRE(scene.soloBus.playMainMix(scene.stereoNode, *scene.stereo) == GraphResult::ok);
+    CHECK(!feedsAnyMainMix(scene));
+    CHECK(feeds(scene, scene.stereoNode, scene.stereo->postFaderOutput(0), 0));
+    CHECK(feeds(scene, scene.stereoNode, scene.stereo->postFaderOutput(1), 1));
+
+    SECTION("While a strip is soloed, the new main mix waits for the last unsolo") {
+        REQUIRE(scene.soloBus.solo(scene.monoNode, *scene.mono) == GraphResult::ok);
+        REQUIRE(scene.soloBus.playMainMix(scene.mainNode, *scene.main) == GraphResult::ok);
+        CHECK(!feedsAnyMainMix(scene));
+        REQUIRE(scene.soloBus.unsolo(scene.monoNode) == GraphResult::ok);
+        CHECK(playsMainMix(scene));
+        CHECK(!feeds(scene, scene.stereoNode, scene.stereo->postFaderOutput(0), 0));
+    }
+}
+
+namespace {
+
 // The graph of the solo render test and the changes it makes while rendering. Hardware input 0
 // feeds a mono strip with its fader at −6 dB, panned hard left; inputs 1 and 2 feed a stereo strip
 // with its fader at −12 dB. The solo bus plays on outputs 0 and 1. The mono strip is soloed before

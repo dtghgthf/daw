@@ -2,6 +2,7 @@
 
 #include "engine/SoloBus.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 
@@ -59,6 +60,11 @@ GraphResult SoloBus::solo(NodeId stripNode, const ChannelStrip& strip) {
         result != GraphResult::ok) {
         return result;
     }
+    // The first solo fades over from the main mix in the same commit.
+    if (!hasSolo()) {
+        if (const GraphResult result = connectMainMix(false); result != GraphResult::ok)
+            return result;
+    }
 
     const GraphResult result = graph->commit();
     if (result == GraphResult::ok)
@@ -79,11 +85,75 @@ GraphResult SoloBus::unsolo(NodeId stripNode) {
         result != GraphResult::ok) {
         return result;
     }
+    if (!othersSoloed(stripNode)) {
+        if (const GraphResult result = connectMainMix(true); result != GraphResult::ok)
+            return result;
+    }
 
     const GraphResult result = graph->commit();
     if (result == GraphResult::ok)
         soloed.erase(found);
     return result;
+}
+
+bool SoloBus::hasSolo() const {
+    return std::ranges::any_of(soloed, [this](const auto& entry) { return isSoloed(entry.first); });
+}
+
+bool SoloBus::othersSoloed(NodeId stripNode) const {
+    return std::ranges::any_of(soloed, [this, stripNode](const auto& entry) {
+        return entry.first != stripNode && isSoloed(entry.first);
+    });
+}
+
+GraphResult SoloBus::clear() {
+    std::erase_if(soloed, [this](const auto& entry) { return !isSoloed(entry.first); });
+    if (soloed.empty())
+        return GraphResult::ok;
+
+    for (const auto& [stripNode, taps] : soloed) {
+        if (const GraphResult result = disconnect(stripNode, sources(taps, current));
+            result != GraphResult::ok) {
+            return result;
+        }
+    }
+    if (const GraphResult result = connectMainMix(true); result != GraphResult::ok)
+        return result;
+
+    const GraphResult result = graph->commit();
+    if (result == GraphResult::ok)
+        soloed.clear();
+    return result;
+}
+
+GraphResult SoloBus::playMainMix(NodeId mainNode, const ChannelStrip& mainStrip) {
+    const bool solo = hasSolo();
+    if (!solo) {
+        if (const GraphResult result = connectMainMix(false); result != GraphResult::ok)
+            return result;
+    }
+
+    const std::optional<MainMix> previous = mainMix;
+    mainMix = MainMix{.node = mainNode,
+                      .channels = {mainStrip.postFaderOutput(0), mainStrip.postFaderOutput(1)}};
+    if (!solo) {
+        if (const GraphResult result = connectMainMix(true); result != GraphResult::ok) {
+            mainMix = previous;
+            return result;
+        }
+    }
+
+    const GraphResult result = graph->commit();
+    if (result != GraphResult::ok)
+        mainMix = previous;
+    return result;
+}
+
+GraphResult SoloBus::connectMainMix(bool connected) {
+    if (!mainMix)
+        return GraphResult::ok;
+    return connected ? connect(mainMix->node, mainMix->channels)
+                     : disconnect(mainMix->node, mainMix->channels);
 }
 
 bool SoloBus::isSoloed(NodeId stripNode) const {
