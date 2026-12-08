@@ -44,10 +44,7 @@ void RoutingMatrix::updateLayout() {
 
 int RoutingMatrix::cellSize() const { return std::max(theme->controls.matrixCell, 1); }
 
-int RoutingMatrix::rowsTop() const {
-    // Below the column headers, the row of the destination group and the row of the source group.
-    return theme->controls.matrixColumnHeaderHeight + (2 * theme->grid.textControlHeight);
-}
+int RoutingMatrix::rowsTop() const { return theme->controls.matrixColumnHeaderHeight; }
 
 juce::Font RoutingMatrix::font(float size, int weight) const {
     if (const auto* look = dynamic_cast<const ThemeLook*>(&getLookAndFeel()))
@@ -56,14 +53,29 @@ juce::Font RoutingMatrix::font(float size, int weight) const {
 }
 
 void RoutingMatrix::drawGroupLabel(juce::Graphics& g, const juce::String& text,
-                                   juce::Rectangle<int> area) const {
+                                   juce::Rectangle<int> area, bool upwards) const {
+    // The line reaches beyond the last row or column, where the matrix keeps room. It lies under
+    // a label of rows and on the left line of the first column after a label of columns.
+    const int line = static_cast<int>(theme->grid.lineWidth);
+    g.setColour(theme->colours.line);
+    if (upwards)
+        g.fillRect(area.getRight(), area.getY(), line, getHeight() - area.getY());
+    else
+        g.fillRect(area.getX(), area.getBottom() - line, getWidth() - area.getX(), line);
+
+    const juce::Graphics::ScopedSaveState state(g);
+    if (upwards) {
+        // Like the column headers, the text reads upwards from the bottom of the area.
+        g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi)
+                           .translated(static_cast<float>(area.getX()),
+                                       static_cast<float>(area.getBottom())));
+        area = {0, 0, area.getHeight(), area.getWidth()};
+    }
     const ThemeType& type = theme->type;
     g.setColour(theme->colours.secondaryText);
     g.setFont(font(type.labelSize, type.labelWeight).withExtraKerningFactor(type.labelSpacing));
     g.drawText(text.toUpperCase(), area.withTrimmedLeft(theme->grid.spacing.at(1)),
                juce::Justification::centredLeft, true);
-    g.setColour(theme->colours.line);
-    g.fillRect(area.removeFromBottom(static_cast<int>(theme->grid.lineWidth)));
 }
 
 void RoutingMatrix::paint(juce::Graphics& g) {
@@ -73,6 +85,7 @@ void RoutingMatrix::paint(juce::Graphics& g) {
     const int cell = cellSize();
     const int line = static_cast<int>(theme->grid.lineWidth);
     const int headerWidth = controls.matrixRowHeaderWidth;
+    const int headerHeight = controls.matrixColumnHeaderHeight;
     const int columnsRight = headerWidth + (outputNames.size() * cell);
     const juce::Font nameFont = font(theme->type.smallSize, theme->type.textWeight);
 
@@ -84,14 +97,12 @@ void RoutingMatrix::paint(juce::Graphics& g) {
         return;
     }
 
-    // The row and the column under the pointer, the column without the rows of the groups.
-    const int headerHeight = controls.matrixColumnHeaderHeight;
+    // The row and the column under the pointer.
     if (hovered.input >= 0) {
         const juce::Rectangle<int> hoveredCell = cellBounds(hovered);
         g.setColour(colours.hover);
         g.fillRect(0, hoveredCell.getY(), columnsRight, cell);
-        g.fillRect(hoveredCell.getX(), 0, cell, headerHeight);
-        g.fillRect(hoveredCell.getX(), rowsTop(), cell, getHeight() - rowsTop());
+        g.fillRect(hoveredCell.getX(), 0, cell, getHeight());
     }
 
     // Column headers: output names reading upwards, from the bottom of the header.
@@ -108,13 +119,6 @@ void RoutingMatrix::paint(juce::Graphics& g) {
                    juce::Rectangle<int>(spacing.at(1), 0, headerHeight - (2 * spacing.at(1)), cell),
                    juce::Justification::centredLeft, true);
     }
-
-    const int groupHeight = theme->grid.textControlHeight;
-    // Group labels and row lines reach beyond the last column, where the matrix keeps room.
-    drawGroupLabel(g, language->text("routing.outputs"),
-                   {headerWidth, headerHeight, getWidth() - headerWidth, groupHeight});
-    drawGroupLabel(g, language->text("routing.inputs"),
-                   {0, headerHeight + groupHeight, getWidth(), groupHeight});
 
     const auto mark = static_cast<float>(controls.matrixMark);
     for (int input = 0; input < inputNames.size(); ++input) {
@@ -138,6 +142,15 @@ void RoutingMatrix::paint(juce::Graphics& g) {
             }
         }
     }
+
+    // Both group labels sit in the corner left of the column headers, so that the names touch the
+    // cells they label: the destination group upright before the first column, the source group
+    // above the first row.
+    const int groupSize = theme->grid.textControlHeight;
+    drawGroupLabel(g, language->text("routing.outputs"),
+                   {headerWidth - groupSize, 0, groupSize, headerHeight}, true);
+    drawGroupLabel(g, language->text("routing.inputs"),
+                   {0, headerHeight - groupSize, headerWidth - groupSize, groupSize}, false);
 
     if (hovered.input >= 0) {
         const float outline = controls.hoverOutline;

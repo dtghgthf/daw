@@ -48,8 +48,9 @@ private:
     void showLevelFader(Cell cell);
     [[nodiscard]] juce::String levelText(double decibels) const;
     [[nodiscard]] juce::Font font(float size, int weight) const;
-    void drawGroupLabel(juce::Graphics& g, const juce::String& text,
-                        juce::Rectangle<int> area) const;
+    // Draws the label of a group of rows, or with upwards set, of a group of columns.
+    void drawGroupLabel(juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area,
+                        bool upwards) const;
     [[nodiscard]] int cellSize() const;
     // The top of the first row of cells.
     [[nodiscard]] int rowsTop() const;
