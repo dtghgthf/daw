@@ -4,7 +4,9 @@ An open-source digital audio workstation, licensed AGPL-3.0-or-later and built o
 Goals: MIDI tracks driving VST3 instruments, recording and monitoring several hardware
 inputs at once, free routing modelled on the Behringer Wing (any source to any bus or
 hardware output, also for live use), a strong mixer and master rack, and one consistent
-design. Every user can adapt the application to their own way of working.
+design. Version 1 is a live router; after it the focus is music production, and live use of
+the routing must stay possible. Every user can adapt the application to their own way of
+working.
 
 ## Fixed rules
 

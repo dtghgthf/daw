@@ -135,6 +135,8 @@ them gets blocked. How they are implemented is decided when they are built.
 - Automated workflows (macros, scripts). User actions do not live in UI code. Every action can be
   triggered without the UI, so that keyboard shortcuts, MIDI controllers, macros and scripts can
   all trigger the same actions. The mechanism and a possible scripting language are open.
+- Live use of the routing. No design after version 1 may make the routing unfit for the stage:
+  routing changes stay free of clicks, and a failing or changed device doesn't lose the routing.
 
 ## Customisation
 

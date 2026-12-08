@@ -9,8 +9,8 @@ the git history.
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI.
-
-The other goals in CLAUDE.md get a place in this list once the owner sets their order.
+2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
+   owner sets the order of these parts.
 
 ## Open points
 
