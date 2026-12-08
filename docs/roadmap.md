@@ -9,10 +9,9 @@ the git history.
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI. Its remaining steps, in this order:
-   1. The mixer view.
-   2. Routing to buses and hardware outputs, with sends.
-   3. Saving and loading the setup.
-   4. The design's motion.
+   1. Routing to buses and hardware outputs, with sends.
+   2. Saving and loading the setup.
+   3. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 
@@ -54,10 +53,12 @@ Each point says when it has to be solved at the latest, where that is known.
 
 ### Application
 
-- The shortcut ⌘, for Settings… is set in code in the platform layer, because JUCE sets
-  shortcuts in the native menu only through its `ApplicationCommandManager`. No config file holds
-  shortcuts yet, and nothing decides yet how the application's actions and their shortcuts are
-  built. Before a second shortcut is added.
+- The shortcuts page only lists the keys; they can't be changed in the application yet, and there
+  is no page for choosing config files. With the config system.
+- `SoloBus` leaves the bus silent if the last soloed strip is removed from the graph without being
+  unsoloed first. `Mixer` unsolos a track before it removes it, so the mixer isn't affected, but
+  another user of `SoloBus` would have to do the same. Nothing decides yet whether `SoloBus` should
+  handle it itself. With the next user of the solo bus.
 - The device settings show sample rates and block sizes in the text typeface, though the style
   guide asks for the value typeface for every value. `ThemeLook` gives every combo box the text
   typeface, and JUCE asks the look for one font for every popup menu. With the next work on the
@@ -65,10 +66,9 @@ Each point says when it has to be solved at the latest, where that is known.
 - Every theme file holds the twelve track colours, and nothing decides yet whether a track stores
   its colour as a position in that list, so that it follows the theme, or as a value of its own.
   With the first track that has a colour.
-- The meter thresholds and ballistics and the mouse bindings of controls beyond a fader's
-  double-click value and Shift divisor (such as which key fine-tunes or Alt-click) are values a
-  user may want to change, but `config/controls/` doesn't hold them yet. With the meters, and
-  with the first control that has another binding.
+- The mouse bindings of controls beyond a fader's double-click value and Shift divisor (such as
+  which key fine-tunes or Alt-click) are values a user may want to change, but `config/controls/`
+  doesn't hold them yet. With the first control that has another binding.
 - The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
   send can go above the fader's +6 dB, up to the +10 dB a connection level allows; whether a send
   lowered to −∞ removes its connection; whether one control sets both connections of a stereo send
@@ -79,16 +79,17 @@ Each point says when it has to be solved at the latest, where that is known.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
   not checked. There is no latest time.
-- `MainWindow` and `SettingsWindow` keep their first window size in code, and `RoutingMatrix` the
-  height of its level fader. They aren't part of a theme, and nothing decides yet where they
-  belong. With the config system.
+- `MainWindow` and `SettingsWindow` keep their first window size in code, `RoutingMatrix` the
+  height of its level fader, and the call-out that adds tracks its width and the number of inputs
+  its list shows at once. They aren't part of a theme, and nothing decides yet where they belong.
+  With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, the user can't select other files yet,
-  and the theme chosen under View > Theme isn't saved. With the config system, which also decides
+  and neither the theme chosen in the settings nor whether the solo bus shows is saved. With the config system, which also decides
   where user files live.
 - At start, a theme that stands in for `neutral-dark.json` is used as it is: a file in version 1
   would set only three colours, and its typefaces aren't checked. Today only the shipped themes,
-  both in version 2, can stand in. With the config system, when users can add theme files.
+  both in version 3, can stand in. With the config system, when users can add theme files.
 - Keyboard focus isn't drawn. The style guide asks for a 1 px outline 2 px away from the control,
   but JUCE draws its focus outline after a mouse click too. With the first own control that takes
   keyboard focus.
@@ -96,33 +97,28 @@ Each point says when it has to be solved at the latest, where that is known.
   controls change state at once. With version 1.
 - The ramp length is read from `config/engine/default.json` at start only, and a change takes
   effect with the next change of device. With the config system.
-- The pan law in `config/engine/default.json` is read at start but reaches no channel strip,
-  because the application doesn't create strips yet. A new strip starts at 0 dB, not muted and
-  centred, and nothing decides yet whether a config file sets these values. With the mixer view.
-- The application doesn't create the solo bus yet, and nothing decides yet whether a config file
-  sets the solo mode of a new setup. While no solo is on, the solo bus is silent; a console's
-  headphone output plays the main mix then and switches to the solo bus with the first solo. That
-  needs the master. With the mixer view.
-- The routing view must offer only hardware outputs as destinations of the solo bus, and no source
-  for its inputs (architecture.md, section Mixer). The graph itself doesn't enforce this. With the
-  routing to buses and hardware outputs.
-- `RoutingMatrix` and `MainWindow` have no automated tests, because they need a window. The owner
-  tested them by hand with a real interface. The switch of themes under View > Theme has none
-  either, because it needs the running application, and `ThemeLook` has one only for the fader's
-  track: further tests would compare images with reference images, which nothing decides yet.
-  Both were checked with screenshots, and the popup menu and the fader also with images drawn
-  without a window.
+- A track keeps its inputs when the device changes to one with fewer inputs; its connections stay
+  and are silent until the inputs exist again (architecture.md, section The audio device). The
+  strip still names the inputs, and nothing marks them as missing. With saving and loading the
+  setup.
+- `MixerView` with its strips, meters and the call-out that adds tracks, `RoutingMatrix`, the
+  settings window and `MainWindow` have no automated tests, because they need a window; only the
+  texts of the mixer's values and the choice of the first free input are tested. The owner tested
+  the routing matrix by hand with a real interface and checks the mixer view by hand. The switch
+  of themes has no test either, because it needs the running application, and `ThemeLook` has one
+  only for the fader's track: further tests would compare images with reference images, which
+  nothing decides yet. Both were checked with screenshots, and the popup menu and the fader also
+  with images drawn without a window.
 - `AudioEngine` and the device settings are tested with a test device only. How the CoreAudio
   device behaves when it is unplugged, when the system changes its sample rate and when it can't
   start again can only be checked by hand with a real interface, and the owner hasn't done it yet.
-  Neither has anyone tried ⌘, for Settings… in the running application, nor listened for clicks
-  when a device setting changes or the application quits while sound plays. Before the first
-  live use.
+  Neither has anyone tried ⌘, for Settings… and ⌫ for Delete track in the running application, nor
+  listened for clicks when a device setting changes or the application quits while sound plays.
+  Before the first live use.
 
 ### Tests and tooling
 - The Stop hook runs clang-tidy only on `.cpp` files. A changed header without a `.cpp` file of
-  the same name, such as `src/engine/SampleOperations.h`, isn't checked, and neither are
-  Objective-C++ files such as `src/platform/macos/MenuBar.mm`.
+  the same name, such as `src/engine/SampleOperations.h`, isn't checked.
 - The Stop hook and the plain workflow command don't unset `DAW_UPDATE_REFERENCES`. If it is set
   in the environment, the tests overwrite the references instead of comparing.
 - The test presets have no timeout, so a hanging test blocks the whole run.

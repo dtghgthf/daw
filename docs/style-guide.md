@@ -205,8 +205,21 @@ The design below was chosen in rounds of mockups in December 2026.
 - Channel strip: 68 px wide. From the top: colour, name, input and destination, three insert slots
   (empty ones stay as a faint line so that strips line up), sends, the button "On faders" (track
   strips keep its space free), pan, fader with stereo meter, value, mute, solo and, on track
-  strips, arm. The master strip is 96 px wide, has no sends and stays at the right edge while the
-  channels scroll.
+  strips, arm. Pan shows its value below the dial as L35, C or R25. The master strip is 96 px wide,
+  has no sends and stays at the right edge while the channels scroll. The solo bus has a strip of
+  its own left of the master, hidden until the mixer's menu shows it: PFL and AFL, the button
+  Clear, in the solo colours while a solo is on, the listening level as its fader, and the meter.
+- Meter: two bars of 4 px with 1 px between, in 2 px segments with 1 px gaps, from the bottom of
+  the scale in the controls config up to 0 dBFS. Segments from the high threshold on take the high
+  colour. The highest level of the last moment stays lit. A 4 px clipping indicator above each bar
+  lights in the clipping colour until a click on the meter resets it.
+- Icon button: 24 px square with the outline of a text button and the 16 px icon in the text
+  colour. Its tooltip names its action.
+- Call-out: a short form that points at what opened it, drawn like a menu. Its buttons close it,
+  and so do a click outside and Escape.
+- Settings window: a sidebar of 168 px lists the pages in 24 px rows. An area with several pages
+  is a heading in the secondary text colour that can't be chosen, with its pages indented by
+  12 px. The chosen page is on the selection surface.
 - Sends: a 20 px row "Sends" with the number of sends above −∞ folds out one 28 px row per bus,
   with the bus name in the secondary text colour, the value and a line for the level that
   follows the fader's taper. Dragging to the right raises the level; Shift moves in finer steps;

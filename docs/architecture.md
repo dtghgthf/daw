@@ -134,9 +134,12 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   report every such stop. A message tells the user when a device is lost and when it runs again.
 - The same timer collects retired plans, so that removed nodes are deleted even when no commit
   follows.
-- The settings window, opened with Settings… (⌘,) in the application menu, shows the device type if
-  there is more than one, the input and output device, sample rate, block size and one switch per
-  channel. Every change opens the device again at once.
+- The settings window holds every setting on pages listed in a sidebar: Audio with Device and
+  Channels, Routing with the routing matrix, Shortcuts, and Appearance with Theme. Settings… in the
+  application menu opens it, View > Routing… and View > Theme… open it on their page. The device
+  page shows the device type if there is more than one, the input and output device, sample rate
+  and block size, the channel page one switch per channel. Every change opens the device again at
+  once.
 - JUCE's CoreAudio device locks in its audio callback only with a try-lock that never waits. It
   breaks the real-time rules in one case: when the system changes the block size, it posts a
   message to the message thread from the audio thread, which locks a `CriticalSection` and can
@@ -177,9 +180,19 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   input level; a centred mono strip at 0 dB is 3 dB quieter after the fader, by the pan law.
 - One mode applies to every solo. Switching it fades every solo over from one tap to the other in
   one commit.
-- Only solos connect to the inputs of the solo bus, and the bus feeds hardware outputs only. A
-  solo therefore can't form a cycle, and the cycle check never rejects one. Which hardware outputs
-  it feeds is part of the setup. Without a solo, the bus is silent.
+- While no strip is soloed, the solo bus plays the main mix, like the headphone output of a
+  console: the tap after the fader of the master feeds it, and the first solo fades over from it.
+- Only solos and the main mix connect to the inputs of the solo bus, and the bus feeds hardware
+  outputs only. A solo therefore can't form a cycle, and the cycle check never rejects one. Which
+  hardware outputs it feeds is part of the setup.
+- `Mixer` in `src/app` builds the mixer of the main window in the graph: the tracks the user adds,
+  each a mono or stereo strip fed by one or two hardware inputs, the master, a stereo strip that
+  every track feeds after its fader, and the solo bus. Where the master and the solo bus go is set
+  in the routing matrix, which offers the left and right side of both after their faders as
+  sources and hardware outputs only as destinations.
+- `MixerView` shows the strips. Its meters take the peaks of each strip's tap after the fader with
+  every frame of the display (JUCE's `VBlankAttachment`) and hold and fall as the controls config
+  sets.
 
 ## Planned features that must stay possible
 
@@ -215,30 +228,44 @@ them gets blocked. How they are implemented is decided when they are built.
   built-in texts, keyed by JUCE's English original; they reach JUCE through `TRANS()`. A text
   missing from the file shows its id. A message about a config file that can't be loaded names the
   file and the position even then, so that a broken language file can still be found.
-- A theme file (version 2) has six sections, filled from style-guide.md, section Design:
+- A theme file (version 3) has seven sections, filled from style-guide.md, section Design:
   `colours` with one entry per colour role, `trackColours` with the twelve track colours, `type`
   with the text and value typefaces by family name and their sizes, weights and label spacing,
   `grid` with the base unit, spacing steps, control heights, corners and line width, `controls`
   with the sizes of each control (fader width, track and cap, dial diameters, arc and stroke, track
-  header height and stripe, channel strip and master widths, the heights of the row "Sends" and of
-  a send row, the width of the hover outline, the width and distance of the focus outline and of
-  the selected clip's outline, the cells, headers and connection marks of the routing matrix), and
-  `motion` with named curves and durations. A section `icons` with the stroke width follows with
-  the first icon, when Lucide ships. Colours are written as `#RRGGBB`, or `#RRGGBBAA` where a role
-  is translucent. A version 1 file is migrated: its background becomes the background, its accent
-  the selection surface and its text on accent the selection text; every other value comes from
-  the default theme, `neutral-dark.json`. If that file can't be loaded at start, the first other
+  header height and stripe, channel strip and master widths, the height of a strip's fader, the
+  heights of the row "Sends" and of a send row, the width of the hover outline, the width and
+  distance of the focus outline and of the selected clip's outline, the cells, headers and
+  connection marks of the routing matrix, the bars, segments and clip indicator of a meter, and the
+  width, row height and indent of the settings sidebar), `icons` with the size and the stroke width
+  on Lucide's grid, and `motion` with named curves and durations. Colours are written as
+  `#RRGGBB`, or `#RRGGBBAA` where a role is translucent. Older files are migrated. A version 1
+  file sets the background, its accent becomes the selection surface and its text on accent the
+  selection text; a version 2 file sets everything but the strip's fader height, the meter, the
+  sidebar and the icons. Every value a file doesn't set comes from the default theme,
+  `neutral-dark.json`. If that file can't be loaded at start, the first other
   shipped theme that can takes its place until the application quits.
 - `ThemeLook`, a subclass of JUCE's `LookAndFeel_V4`, draws JUCE's controls with the theme, and
-  the menu View > Theme switches between the theme files in `config/themes/`.
+  the theme page of the settings window switches between the theme files in `config/themes/`.
 - The application ships Space Grotesk and Necto Mono and registers them at start. A theme that
   names a typeface that isn't available gets the default theme's typeface for that role. The theme
   still applies, and the substitution is reported with the file and the position of the name.
 - The shipped config files are in `config/`, one folder per area: `controls/`, `engine/`,
-  `languages/` and `themes/`.
+  `languages/`, `mixer/`, `shortcuts/` and `themes/`.
 - A controls file holds how controls behave, as opposed to how they look, which is the theme's
   part: for a fader the position of 0 dB, the level at the top, how fast the level falls below
-  0 dB, the level a double-click sets and how much Shift slows a drag.
+  0 dB, the level a double-click sets and how much Shift slows a drag; for a meter the bottom of
+  its scale, where the high colour starts, how long the highest level stays lit and how fast the
+  level falls. Version 2 added the meter.
+- A mixer file holds how a new setup starts: fader, pan and mute of a new track, the master's
+  fader, the solo mode and level, and whether the solo bus shows.
+- The application's actions are named, such as `track.delete` (`Actions.h`). The name is the key
+  of the action in a shortcuts file and, after `action.`, of its text in the language file; the
+  part before the dot is its group, named after `actionGroup.`. JUCE's `ApplicationCommandManager`
+  is filled from them, so that menus, keys and the shortcuts page show the same keys. A key is
+  written as JUCE describes it on macOS, such as `command + ,`, and two actions can't share one.
+  The application is the command target of its own actions, the mixer view of those of tracks and
+  the mixer, so that ⌫ deletes a track only while the main window has the focus.
 - Every config file carries a version number (`"version": 1`). Older versions are migrated when
   loaded, newer versions are rejected with a message.
 - Config files are never loaded or validated on the audio thread. Values that affect the engine
@@ -271,8 +298,8 @@ One line per existing target. Add a line whenever a target is added.
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections with levels and ramps, channel strips, the solo bus, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_platform` | Platform layer: where the shipped config files and typefaces are, the menu bar and the audio device types | `daw_juce` |
-| `daw_app` | The application without `main()`: config files, language files, themes and the look drawn from them, the shipped typefaces, the controls and engine configs, the own audio device handling, the menu, the main window with the routing matrix and the settings window with the device settings | `daw_engine`, `daw_juce` |
-| `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |
+| `daw_app` | The application without `main()`: config files, language files, themes and the look drawn from them, the shipped typefaces and icons, the controls, engine, mixer and shortcuts configs, the actions, the own audio device handling, the mixer and the main window that shows it, the menu, and the settings window with device, channels, routing matrix, shortcuts and theme | `daw_engine`, `daw_juce` |
+| `daw` | The application bundle with `main()`, the shipped config files, typefaces and icons | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms
