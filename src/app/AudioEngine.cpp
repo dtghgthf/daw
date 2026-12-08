@@ -5,6 +5,7 @@
 #include "engine/EngineLimits.h"
 
 #include <cmath>
+#include <limits>
 
 namespace daw {
 
@@ -58,6 +59,29 @@ GraphResult AudioEngine::setConnected(int input, int output, bool connected) {
     const GraphResult result =
         connected ? graph.connect(source, destination) : graph.disconnect(source, destination);
     return result == GraphResult::ok ? graph.commit() : result;
+}
+
+std::optional<double> AudioEngine::levelDecibels(int input, int output) const {
+    const std::optional<ConnectionId> id = connectionId(input, output);
+    const std::optional<float> level = id ? graph.level(*id) : std::nullopt;
+    if (!level)
+        return std::nullopt;
+
+    return static_cast<double>(
+        juce::Decibels::gainToDecibels(*level, -std::numeric_limits<float>::infinity()));
+}
+
+GraphResult AudioEngine::setLevelDecibels(int input, int output, double decibels) {
+    const std::optional<ConnectionId> id = connectionId(input, output);
+    if (!id)
+        return GraphResult::notConnected;
+
+    return graph.setLevel(*id, static_cast<float>(std::pow(10.0, decibels / 20.0)));
+}
+
+std::optional<ConnectionId> AudioEngine::connectionId(int input, int output) const {
+    return graph.connectionId({.node = graph.hardwareInputNode(), .channel = input},
+                              {.node = graph.hardwareOutputNode(), .channel = output});
 }
 
 juce::StringArray AudioEngine::inputNames() {
