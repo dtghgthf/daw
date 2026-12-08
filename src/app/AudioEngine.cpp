@@ -4,12 +4,16 @@
 
 #include "engine/EngineLimits.h"
 
+#include <cmath>
+#include <limits>
+
 namespace daw {
 
 namespace {
 
-// How often plans the audio thread no longer uses are deleted, and removed nodes with them. The
-// collection is cheap; the interval only decides how long that memory stays in use.
+// How often connections that have faded out are removed, and plans the audio thread no longer uses
+// are deleted, and removed nodes with them. Both are cheap; the interval decides how long a
+// disconnected connection stays in the plan after its fade and how long that memory stays in use.
 constexpr int collectionIntervalMs = 100;
 
 juce::StringArray limited(juce::StringArray names) {
@@ -19,9 +23,10 @@ juce::StringArray limited(juce::StringArray names) {
 
 } // namespace
 
-AudioEngine::AudioEngine()
-    : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1}, renderer),
-      callback(renderer) {
+AudioEngine::AudioEngine(const EngineConfig& config)
+    : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1, .rampLength = 0},
+            renderer),
+      callback(renderer), rampMilliseconds(config.rampMilliseconds) {
     deviceManager.addChangeListener(this);
     deviceManager.addAudioCallback(&callback);
     collection.startTimer(collectionIntervalMs);
@@ -56,6 +61,29 @@ GraphResult AudioEngine::setConnected(int input, int output, bool connected) {
     return result == GraphResult::ok ? graph.commit() : result;
 }
 
+std::optional<double> AudioEngine::levelDecibels(int input, int output) const {
+    const std::optional<ConnectionId> id = connectionId(input, output);
+    const std::optional<float> level = id ? graph.level(*id) : std::nullopt;
+    if (!level)
+        return std::nullopt;
+
+    return static_cast<double>(
+        juce::Decibels::gainToDecibels(*level, -std::numeric_limits<float>::infinity()));
+}
+
+GraphResult AudioEngine::setLevelDecibels(int input, int output, double decibels) {
+    const std::optional<ConnectionId> id = connectionId(input, output);
+    if (!id)
+        return GraphResult::notConnected;
+
+    return graph.setLevel(*id, static_cast<float>(std::pow(10.0, decibels / 20.0)));
+}
+
+std::optional<ConnectionId> AudioEngine::connectionId(int input, int output) const {
+    return graph.connectionId({.node = graph.hardwareInputNode(), .channel = input},
+                              {.node = graph.hardwareOutputNode(), .channel = output});
+}
+
 juce::StringArray AudioEngine::inputNames() {
     juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
     return device != nullptr ? limited(device->getInputChannelNames()) : juce::StringArray();
@@ -70,10 +98,12 @@ void AudioEngine::changeListenerCallback([[maybe_unused]] juce::ChangeBroadcaste
     // Until the new plan arrives, the renderer plays the old one, which copes with other channel
     // counts and block sizes.
     juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
+    const double sampleRate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
     graph.changeSettings(
         {.hardwareInputs = inputNames().size(),
          .hardwareOutputs = outputNames().size(),
-         .maxBlockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 1});
+         .maxBlockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 1,
+         .rampLength = static_cast<int>(std::lround(rampMilliseconds * sampleRate / 1000.0))});
 
     // Routing edits are committed at once, so only the settings are pending and can't form a
     // cycle.

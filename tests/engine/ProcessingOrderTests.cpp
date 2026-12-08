@@ -23,8 +23,8 @@ GraphModel modelWithNodes(int numNodes) {
 }
 
 void connect(GraphModel& model, std::uint64_t source, std::uint64_t destination, int channel = 0) {
-    model.connections.insert({.source = {.node = NodeId{source}, .channel = channel},
-                              .destination = {.node = NodeId{destination}, .channel = channel}});
+    model.connections[{.source = {.node = NodeId{source}, .channel = channel},
+                       .destination = {.node = NodeId{destination}, .channel = channel}}] = {};
 }
 
 // The node ids in processing order, or none if there is no order.

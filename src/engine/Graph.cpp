@@ -2,6 +2,7 @@
 
 #include "engine/Graph.h"
 
+#include "engine/ConnectionLevel.h"
 #include "engine/EngineLimits.h"
 #include "engine/GraphRenderer.h"
 #include "engine/Node.h"
@@ -9,6 +10,7 @@
 #include "engine/RenderPlan.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -35,6 +37,7 @@ void Graph::changeSettings(const GraphSettings& settings) {
     edited.nodes.at(edited.hardwareOutput).numInputs =
         std::clamp(settings.hardwareOutputs, 0, channelLimit);
     edited.maxBlockSize = std::clamp(settings.maxBlockSize, 1, blockSizeLimit);
+    edited.rampLength = std::clamp(settings.rampLength, 0, rampLengthLimit);
 }
 
 NodeId Graph::addNode(std::unique_ptr<Node> node) {
@@ -52,7 +55,8 @@ GraphResult Graph::removeNode(NodeId node) {
     if (edited.nodes.erase(node) == 0)
         return GraphResult::unknownNode;
 
-    std::erase_if(edited.connections, [node](const Connection& connection) {
+    std::erase_if(edited.connections, [node](const auto& entry) {
+        const Connection& connection = entry.first;
         return connection.source.node == node || connection.destination.node == node;
     });
     return GraphResult::ok;
@@ -62,22 +66,70 @@ GraphResult Graph::connect(OutputChannel source, InputChannel destination) {
     if (const GraphResult result = checkChannels(source, destination); result != GraphResult::ok)
         return result;
 
-    if (!edited.connections.insert({.source = source, .destination = destination}).second)
-        return GraphResult::alreadyConnected;
+    const Connection connection{.source = source, .destination = destination};
+    if (const auto found = edited.connections.find(connection); found != edited.connections.end()) {
+        if (!found->second.fadingOut)
+            return GraphResult::alreadyConnected;
 
+        found->second.fadingOut = false;
+        return GraphResult::ok;
+    }
+
+    edited.connections[connection] = {.id = ConnectionId{nextConnectionId++},
+                                      .level = 1.0f,
+                                      .fadingOut = false,
+                                      .ramp = std::make_shared<ConnectionLevel>()};
     return GraphResult::ok;
 }
 
 bool Graph::isConnected(OutputChannel source, InputChannel destination) const {
-    return edited.connections.contains({.source = source, .destination = destination});
+    return connectionId(source, destination).has_value();
+}
+
+std::optional<ConnectionId> Graph::connectionId(OutputChannel source,
+                                                InputChannel destination) const {
+    const auto found = edited.connections.find({.source = source, .destination = destination});
+    if (found == edited.connections.end() || found->second.fadingOut)
+        return std::nullopt;
+
+    return found->second.id;
 }
 
 GraphResult Graph::disconnect(OutputChannel source, InputChannel destination) {
-    const Connection connection{.source = source, .destination = destination};
-    if (edited.connections.erase(connection) == 0)
+    const auto found = edited.connections.find({.source = source, .destination = destination});
+    if (found == edited.connections.end() || found->second.fadingOut)
         return GraphResult::notConnected;
 
+    found->second.fadingOut = true;
     return GraphResult::ok;
+}
+
+GraphResult Graph::setLevel(ConnectionId connection, float level) {
+    ConnectionState* const state = findConnection(connection);
+    if (state == nullptr)
+        return GraphResult::unknownConnection;
+
+    const float limited = std::isnan(level) ? 0.0f : std::clamp(level, 0.0f, connectionLevelLimit);
+    state->level = limited;
+
+    // A connection that isn't committed yet, or fades out, gets its target with the next commit.
+    for (auto& [committedConnection, committedState] : committed.connections) {
+        if (committedState.id == connection) {
+            committedState.level = limited;
+            if (!committedState.fadingOut)
+                committedState.ramp->setTarget(limited);
+            break;
+        }
+    }
+    return GraphResult::ok;
+}
+
+std::optional<float> Graph::level(ConnectionId connection) const {
+    for (const auto& [edge, state] : edited.connections) {
+        if (state.id == connection)
+            return state.level;
+    }
+    return std::nullopt;
 }
 
 GraphResult Graph::commit() {
@@ -87,11 +139,61 @@ GraphResult Graph::commit() {
         return GraphResult::cycle;
     }
 
-    // Collecting after submit() lets the new plan go live in the next block (see GraphRenderer).
-    renderer->submit(std::make_unique<RenderPlan>(edited, *order));
-    renderer->collectRetiredPlans();
+    // Only new connections and those that start or stop fading out get a new target. setLevel()
+    // has already set it for the others.
+    for (const auto& [connection, state] : edited.connections) {
+        const auto before = committed.connections.find(connection);
+        if (before == committed.connections.end() || before->second.fadingOut != state.fadingOut)
+            state.ramp->setTarget(state.fadingOut ? 0.0f : state.level);
+    }
+
+    submitPlan(edited, *order);
     committed = edited;
     return GraphResult::ok;
+}
+
+void Graph::removeSilentConnections() {
+    const auto silent = [this](const auto& entry) {
+        const auto& [connection, state] = entry;
+        return state.fadingOut &&
+               (state.ramp->hasReachedTarget() || !channelsExist(committed, connection));
+    };
+
+    std::vector<Connection> removed;
+    for (const auto& entry : committed.connections) {
+        if (silent(entry))
+            removed.push_back(entry.first);
+    }
+    if (removed.empty())
+        return;
+
+    for (const Connection& connection : removed) {
+        committed.connections.erase(connection);
+        // A connection connected again since is kept and fades in from silence with the next
+        // commit.
+        if (const auto found = edited.connections.find(connection);
+            found != edited.connections.end() && found->second.fadingOut) {
+            edited.connections.erase(found);
+        }
+    }
+
+    // Removing connections can't form a cycle, so there is always an order.
+    if (const std::optional<std::vector<NodeId>> order = processingOrder(committed))
+        submitPlan(committed, *order);
+}
+
+void Graph::submitPlan(const GraphModel& model, const std::vector<NodeId>& order) {
+    // Collecting after submit() lets the new plan go live in the next block (see GraphRenderer).
+    renderer->submit(std::make_unique<RenderPlan>(model, order));
+    renderer->collectRetiredPlans();
+}
+
+ConnectionState* Graph::findConnection(ConnectionId connection) {
+    for (auto& [edge, state] : edited.connections) {
+        if (state.id == connection)
+            return &state;
+    }
+    return nullptr;
 }
 
 GraphResult Graph::checkChannels(OutputChannel source, InputChannel destination) const {

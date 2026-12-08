@@ -10,16 +10,17 @@
 
 namespace daw {
 
+class ConnectionLevel;
 class Node;
 
 // The graph prepared for the audio thread: the nodes in processing order and, for every channel,
 // the buffer it reads or writes. A plan is built and destroyed on the control thread and doesn't
 // change while the audio thread renders it.
 //
-// Every output channel has a buffer of its own. An input channel with one connection reads the
-// source's buffer directly; one with several connections gets a buffer of its own that holds their
-// sum; one without a connection reads silence. Connections to hardware channels the device doesn't
-// have are left out.
+// Every output channel has a buffer of its own. An input channel with connections gets a buffer of
+// its own that holds the sum of its sources, each scaled by the level of its connection; one
+// without a connection reads silence. Connections to hardware channels the device doesn't have are
+// left out.
 class RenderPlan {
 public:
     // order comes from processingOrder(model).
@@ -34,10 +35,15 @@ public:
         [[clang::nonblocking]];
 
 private:
-    // An input channel with several connections: the sum of the sources goes into destination.
+    struct Source {
+        const float* buffer = nullptr;
+        ConnectionLevel* level = nullptr;
+    };
+
+    // A connected input channel: the sum of the scaled sources goes into destination.
     struct Sum {
         float* destination = nullptr;
-        std::vector<const float*> sources;
+        std::vector<Source> sources;
     };
 
     struct Step {
@@ -48,7 +54,7 @@ private:
         std::vector<float*> outputs;
     };
 
-    static void computeSums(const std::vector<Sum>& sums, int numSamples) noexcept
+    void computeSums(const std::vector<Sum>& sums, int numSamples) const noexcept
         [[clang::nonblocking]];
 
     void renderPart(std::span<const float* const> hardwareInputs,
@@ -56,6 +62,7 @@ private:
         [[clang::nonblocking]];
 
     int maxBlockSize;
+    int rampLength;
     // All buffers of the plan, one after the other, maxBlockSize samples each.
     std::vector<float> memory;
     // The output buffers of the hardware input node.
@@ -66,6 +73,8 @@ private:
     std::vector<const float*> hardwareOutputSources;
     // Keeps the nodes alive while the plan exists, also after they were removed from the graph.
     std::vector<std::shared_ptr<Node>> nodes;
+    // Keeps the levels alive in the same way.
+    std::vector<std::shared_ptr<ConnectionLevel>> levels;
 };
 
 } // namespace daw

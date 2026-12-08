@@ -13,9 +13,9 @@ the git history.
    Dependencies in architecture.md. The application draws its controls itself instead of using
    JUCE's look, and the sizes that `RoutingMatrix` keeps in code move into the theme. Today JUCE's
    control surfaces (#263238) stand out from the development background #1A2FBF only by 1.4:1.
-2. Version 1, a live router: hardware inputs to buses and hardware outputs with connection levels
-   and sends, a mixer with faders, mute, solo and meters, and a setup that is saved and loaded.
-   No recording, no plugins, no MIDI.
+2. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
+   with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
+   plugins, no MIDI.
 
 The other goals in CLAUDE.md get a place in this list once the owner sets their order.
 
@@ -30,7 +30,12 @@ Each point says when it has to be solved at the latest, where that is known.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
-- Routing changes can click; ramps are planned in architecture.md. Before the first live use.
+- Removing a node removes its connections without a fade, and a change of audio device drops
+  connections to missing channels at once; both can click. Before the first live use.
+- A connection that fades out still counts for the cycle check until it is removed (the ramp
+  length plus up to 100 ms), so connecting the reverse direction right after a disconnect is
+  rejected as a cycle in that time. With the first view that connects nodes other than hardware
+  channels.
 - No test fails if `Graph::commit` goes back to collecting retired plans before it submits the new
   plan, the order that 945bab7 fixed. A test would need a hook in the audio code just for testing.
   The owner hasn't decided whether to accept this gap.
@@ -60,19 +65,24 @@ Each point says when it has to be solved at the latest, where that is known.
 - Console ships with the design, but nothing decides yet how it is reached before the config
   system lets the user select a theme file. With the step that builds the design.
 - The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
-  send can go above the fader's +6 dB; whether a send lowered to −∞ removes its connection; whether
-  one control sets both connections of a stereo send alike; whether a mono source sending to a
-  stereo bus gets a pan; and, since nothing decides yet where a channel strip's fader sits in the
-  graph, whether sends are taken before or after it. In-ear mixes usually need them taken before.
-  With the first view that sets send levels.
+  send can go above the fader's +6 dB, up to the +10 dB a connection level allows; whether a send
+  lowered to −∞ removes its connection; whether one control sets both connections of a stereo send
+  alike; whether a mono source sending to a stereo bus gets a pan; and, since nothing decides yet
+  where a channel strip's fader sits in the graph, whether sends are taken before or after it.
+  In-ear mixes usually need them taken before. With the first view that sets send levels.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
   not checked. There is no latest time; it starts after the step that builds the design.
+- The routing matrix sets a connection's level with a fader of its own, linear from −60 to +10 dB,
+  and calls level 0 "silent", while the design has no level control in the matrix, a fader taper
+  ending at +6 dB and "−∞" for level 0. With the step that builds the design.
 - `MainWindow` keeps the width of the device settings and the first window size in code. They
   aren't part of a theme, and nothing decides yet where they belong. With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, and the user can't select others yet.
   With the config system, which also decides where user files live.
+- The ramp length is read from `config/engine/default.json` at start only, and a change takes
+  effect with the next change of device. With the config system.
 - `AudioEngine`, `RoutingMatrix` and `MainWindow` have no automated tests, because they need a
   real audio device or a window. The owner tested them by hand with a real interface.
 
@@ -88,6 +98,6 @@ Each point says when it has to be solved at the latest, where that is known.
 - Two Claude sessions in the same folder share the working tree and `build/`, so the Stop hook of
   one builds the unfinished work of the other. A worktree per session avoids that, but needs its
   own submodule checkout and a first build that compiles JUCE again.
-- Nobody has listened to `tests/references/graph-routing-change.wav`, as workflow.md asks for
-  every new reference. The render test compares it with a computed expectation. The owner decides
-  whether that is enough.
+- Nobody has listened to `tests/references/graph-routing-change.wav` and
+  `tests/references/graph-level-ramps.wav`, as workflow.md asks for every new reference. The render
+  tests compare them with a computed expectation. The owner decides whether that is enough.

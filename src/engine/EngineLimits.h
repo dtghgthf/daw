@@ -12,4 +12,9 @@ inline constexpr int channelLimit = 1024;
 // Longer device blocks still play: the render plan renders them in parts.
 inline constexpr int blockSizeLimit = 8192;
 
+// The longest level ramp in samples: one second at 192 kHz.
+inline constexpr int rampLengthLimit = 192000;
+// The highest connection level as a linear factor, +10 dB.
+inline constexpr float connectionLevelLimit = 3.16227766f;
+
 } // namespace daw

@@ -6,6 +6,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <vector>
 
 namespace daw {
 
@@ -19,6 +21,8 @@ struct GraphSettings {
     int hardwareOutputs = 0;
     // The longest block the render plans prepare buffers for.
     int maxBlockSize = 1;
+    // The length of every level ramp in samples, between 0 (no ramp) and rampLengthLimit.
+    int rampLength = 0;
 };
 
 enum class GraphResult {
@@ -27,6 +31,7 @@ enum class GraphResult {
     channelOutOfRange,
     alreadyConnected,
     notConnected,
+    unknownConnection,
     hardwareNodeCannotBeRemoved,
     cycle,
 };
@@ -36,6 +41,10 @@ enum class GraphResult {
 //
 // The graph always contains a hardware input node, whose output channels are the device inputs,
 // and a hardware output node, whose input channels are the device outputs.
+//
+// Every connection has a level, which ramps to every new value over rampLength samples. A new
+// connection fades in from 0. A disconnected connection fades out first and stays in the render
+// plan until it is silent; removeSilentConnections() then removes it.
 class Graph {
 public:
     // graphRenderer receives the render plans and must outlive the graph.
@@ -62,20 +71,41 @@ public:
     // Removes the node together with all of its connections.
     [[nodiscard]] GraphResult removeNode(NodeId node);
 
+    // The new connection has level 1 (0 dB). Connecting a connection that is still fading out
+    // fades it back in with its id and level.
     [[nodiscard]] GraphResult connect(OutputChannel source, InputChannel destination);
-    // Whether the edits so far connect source to destination.
+    // Whether the edits so far connect source to destination. A connection that fades out isn't.
     [[nodiscard]] bool isConnected(OutputChannel source, InputChannel destination) const;
+    // The id of the connection, if the edits so far connect source to destination.
+    [[nodiscard]] std::optional<ConnectionId> connectionId(OutputChannel source,
+                                                           InputChannel destination) const;
     [[nodiscard]] GraphResult disconnect(OutputChannel source, InputChannel destination);
+
+    // Sets the level of a connection as a linear factor. Values outside 0 to connectionLevelLimit
+    // are moved to the nearest limit, and NaN becomes 0. Unlike the other edits, a level takes
+    // effect at once, without commit(), and stays when a commit fails.
+    [[nodiscard]] GraphResult setLevel(ConnectionId connection, float level);
+    // The level set for the connection, or nothing if no connection has this id.
+    [[nodiscard]] std::optional<float> level(ConnectionId connection) const;
 
     // Checks the edits since the last commit and hands the result to the audio thread. If the
     // edits form a cycle, they are discarded and the audio thread keeps the last valid graph.
     [[nodiscard]] GraphResult commit();
 
+    // Removes the connections that have faded out, together with those whose hardware channel
+    // doesn't exist, and hands the result to the audio thread. Call it regularly, for example
+    // with the collection of retired plans. Uncommitted edits stay uncommitted.
+    void removeSilentConnections();
+
 private:
     [[nodiscard]] GraphResult checkChannels(OutputChannel source, InputChannel destination) const;
+    // The connection with this id in the edited model, or nullptr.
+    [[nodiscard]] ConnectionState* findConnection(ConnectionId connection);
+    void submitPlan(const GraphModel& model, const std::vector<NodeId>& order);
 
     GraphRenderer* renderer;
     std::uint64_t nextId = 1;
+    std::uint64_t nextConnectionId = 1;
     GraphModel committed;
     GraphModel edited;
 };

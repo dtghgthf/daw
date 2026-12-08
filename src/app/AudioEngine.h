@@ -3,11 +3,14 @@
 #pragma once
 
 #include "app/DeviceCallback.h"
+#include "app/EngineConfig.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_events/juce_events.h>
+
+#include <optional>
 
 namespace daw {
 
@@ -15,7 +18,7 @@ namespace daw {
 // the control thread of the graph.
 class AudioEngine final : private juce::ChangeListener {
 public:
-    AudioEngine();
+    explicit AudioEngine(const EngineConfig& config);
     // Stops the device callback before the graph and the renderer are deleted.
     ~AudioEngine() override;
 
@@ -38,6 +41,11 @@ public:
     // Connects or disconnects hardware input `input` and hardware output `output` and commits at
     // once.
     [[nodiscard]] GraphResult setConnected(int input, int output, bool connected);
+    // The level of the connection from hardware input `input` to hardware output `output` in
+    // decibels, or nothing if they aren't connected. Minus infinity is silence.
+    [[nodiscard]] std::optional<double> levelDecibels(int input, int output) const;
+    // Sets the level of a connection in decibels; it takes effect at once.
+    [[nodiscard]] GraphResult setLevelDecibels(int input, int output, double decibels);
 
     // One name per channel of the hardware nodes: every physical channel of the current device, up
     // to channelLimit. Not const because JUCE's device doesn't mark its getters const.
@@ -46,6 +54,7 @@ public:
 
 private:
     void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    [[nodiscard]] std::optional<ConnectionId> connectionId(int input, int output) const;
 
     // Declared in this order so that they are deleted in the opposite one: the device first, the
     // renderer last.
@@ -54,7 +63,11 @@ private:
     DeviceCallback callback;
     juce::AudioDeviceManager deviceManager;
     juce::ChangeBroadcaster changes;
-    juce::TimedCallback collection{[this] { renderer.collectRetiredPlans(); }};
+    double rampMilliseconds;
+    juce::TimedCallback collection{[this] {
+        graph.removeSilentConnections();
+        renderer.collectRetiredPlans();
+    }};
 };
 
 } // namespace daw
