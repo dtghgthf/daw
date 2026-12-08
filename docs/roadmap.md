@@ -9,11 +9,10 @@ the git history.
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI. Its remaining steps, in this order:
-   1. The solo bus.
-   2. The mixer view.
-   3. Routing to buses and hardware outputs, with sends.
-   4. Saving and loading the setup.
-   5. The design's motion.
+   1. The mixer view.
+   2. Routing to buses and hardware outputs, with sends.
+   3. Saving and loading the setup.
+   4. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 
@@ -37,8 +36,12 @@ Each point says when it has to be solved at the latest, where that is known.
   decides yet whether the wait should follow the ramp length. With the config system.
 - A connection that fades out still counts for the cycle check until it is removed (the ramp
   length plus up to 100 ms), so connecting the reverse direction right after a disconnect is
-  rejected as a cycle in that time. With the first view that connects nodes other than hardware
-  channels.
+  rejected as a cycle in that time. Solos aren't affected, since the solo bus feeds hardware
+  outputs only. With the first view that connects nodes other than hardware channels.
+- A commit sets the targets of the connections it fades before the audio thread takes the new
+  plan. A connection that fades out can therefore start up to one block earlier than one that fades
+  in with the same commit, and a crossfade, such as a switch of the solo mode, dips for that time.
+  It doesn't click. Nothing decides yet whether this is accepted. Before the first live use.
 - No test fails if `Graph::commit` goes back to collecting retired plans before it submits the new
   plan, the order that 945bab7 fixed. A test would need a hook in the audio code just for testing.
   The owner hasn't decided whether to accept this gap.
@@ -96,6 +99,13 @@ Each point says when it has to be solved at the latest, where that is known.
 - The pan law in `config/engine/default.json` is read at start but reaches no channel strip,
   because the application doesn't create strips yet. A new strip starts at 0 dB, not muted and
   centred, and nothing decides yet whether a config file sets these values. With the mixer view.
+- The application doesn't create the solo bus yet, and nothing decides yet whether a config file
+  sets the solo mode of a new setup. While no solo is on, the solo bus is silent; a console's
+  headphone output plays the main mix then and switches to the solo bus with the first solo. That
+  needs the master. With the mixer view.
+- The routing view must offer only hardware outputs as destinations of the solo bus, and no source
+  for its inputs (architecture.md, section Mixer). The graph itself doesn't enforce this. With the
+  routing to buses and hardware outputs.
 - `RoutingMatrix` and `MainWindow` have no automated tests, because they need a window. The owner
   tested them by hand with a real interface. The switch of themes under View > Theme has none
   either, because it needs the running application, and `ThemeLook` has one only for the fader's

@@ -170,7 +170,16 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 - The control thread reaches a strip through a `std::shared_ptr<ChannelStrip>` it keeps; the graph
   takes the same pointer with `addNode`.
 - Solo is listening on a solo bus, before or after the fader (PFL or AFL); the main mix stays
-  unchanged.
+  unchanged. The solo bus is a stereo channel strip (`SoloBus` in `src/engine`); its fader is the
+  listening level. A solo is a pair of connections at level 1 from a strip's tap to the left and
+  right input of the bus, so several solos are summed and switching fades over the ramp length.
+  A mono strip's tap before the fader feeds both sides at 0 dB, so that the bus meter shows the
+  input level; a centred mono strip at 0 dB is 3 dB quieter after the fader, by the pan law.
+- One mode applies to every solo. Switching it fades every solo over from one tap to the other in
+  one commit.
+- Only solos connect to the inputs of the solo bus, and the bus feeds hardware outputs only. A
+  solo therefore can't form a cycle, and the cycle check never rejects one. Which hardware outputs
+  it feeds is part of the setup. Without a solo, the bus is silent.
 
 ## Planned features that must stay possible
 
@@ -260,7 +269,7 @@ One line per existing target. Add a line whenever a target is added.
 |---|---|---|
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
-| `daw_engine` | The audio graph: nodes, connections with levels and ramps, channel strips, processing order, render plans and their handover to the audio thread | nothing but the standard library |
+| `daw_engine` | The audio graph: nodes, connections with levels and ramps, channel strips, the solo bus, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_platform` | Platform layer: where the shipped config files and typefaces are, the menu bar and the audio device types | `daw_juce` |
 | `daw_app` | The application without `main()`: config files, language files, themes and the look drawn from them, the shipped typefaces, the controls and engine configs, the own audio device handling, the menu, the main window with the routing matrix and the settings window with the device settings | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |
