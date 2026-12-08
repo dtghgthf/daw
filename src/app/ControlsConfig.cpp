@@ -53,8 +53,9 @@ ConfigError loadControlsConfig(const juce::File& file, ControlsConfig& config) {
         readNumber(content, "fader", "topDecibels", 0.0, levelLimitDecibels, invalidPath);
     behaviour.decadeDecibels =
         readNumber(content, "fader", "decadeDecibels", 0.0, largestDecadeDecibels, invalidPath);
-    behaviour.doubleClickDecibels = readNumber(content, "fader", "doubleClickDecibels",
-                                               quietestDecibels, behaviour.topDecibels, invalidPath);
+    behaviour.doubleClickDecibels =
+        readNumber(content, "fader", "doubleClickDecibels", quietestDecibels, behaviour.topDecibels,
+                   invalidPath);
     behaviour.fineDivisor =
         readNumber(content, "fader", "fineDivisor", 1.0, largestFineDivisor, invalidPath);
     // A fader needs room below 0 dB, and its level has to fall towards the bottom.
@@ -67,8 +68,8 @@ ConfigError loadControlsConfig(const juce::File& file, ControlsConfig& config) {
     if (static_cast<int>(content["version"]) >= 2) {
         meter.floorDecibels =
             readNumber(content, "meter", "floorDecibels", quietestDecibels, 0.0, invalidPath);
-        meter.highDecibels = readNumber(content, "meter", "highDecibels", meter.floorDecibels, 0.0,
-                                        invalidPath);
+        meter.highDecibels =
+            readNumber(content, "meter", "highDecibels", meter.floorDecibels, 0.0, invalidPath);
         meter.holdSeconds =
             readNumber(content, "meter", "holdSeconds", 0.0, longestHoldSeconds, invalidPath);
         meter.fallDecibelsPerSecond = readNumber(content, "meter", "fallDecibelsPerSecond", 0.0,

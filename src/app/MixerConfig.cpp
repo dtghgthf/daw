@@ -65,17 +65,16 @@ ConfigError loadMixerConfig(const juce::File& file, MixerConfig& config) {
 
     const double loudest = juce::Decibels::gainToDecibels(static_cast<double>(levelLimit));
     MixerReader reader(content);
-    const MixerConfig read{
-        .trackFaderDecibels =
-            reader.number("newTrack", "faderDecibels", quietestMixerDecibels, loudest),
-        .trackPan = reader.number("newTrack", "pan", -1.0, 1.0),
-        .trackMuted = reader.flag("newTrack", "muted"),
-        .masterFaderDecibels =
-            reader.number("master", "faderDecibels", quietestMixerDecibels, loudest),
-        .soloMode = reader.soloMode("soloBus", "mode"),
-        .soloLevelDecibels =
-            reader.number("soloBus", "levelDecibels", quietestMixerDecibels, loudest),
-        .soloBusVisible = reader.flag("soloBus", "visible")};
+    const MixerConfig read{.trackFaderDecibels = reader.number("newTrack", "faderDecibels",
+                                                               quietestMixerDecibels, loudest),
+                           .trackPan = reader.number("newTrack", "pan", -1.0, 1.0),
+                           .trackMuted = reader.flag("newTrack", "muted"),
+                           .masterFaderDecibels = reader.number("master", "faderDecibels",
+                                                                quietestMixerDecibels, loudest),
+                           .soloMode = reader.soloMode("soloBus", "mode"),
+                           .soloLevelDecibels = reader.number("soloBus", "levelDecibels",
+                                                              quietestMixerDecibels, loudest),
+                           .soloBusVisible = reader.flag("soloBus", "visible")};
     if (reader.invalidPath().isNotEmpty())
         return {.problem = ConfigProblem::invalidValue, .detail = reader.invalidPath()};
 

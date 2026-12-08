@@ -28,8 +28,7 @@ juce::String fileWith(const juce::String& path, const juce::String& value) {
         return text;
     const juce::String section = path.upToFirstOccurrenceOf(".", false, false);
     const juce::String name = path.fromFirstOccurrenceOf(".", false, false);
-    const int start =
-        text.indexOf(text.indexOf("\"" + section + "\""), "\"" + name + "\"");
+    const int start = text.indexOf(text.indexOf("\"" + section + "\""), "\"" + name + "\"");
     const int end = text.indexOfAnyOf(",}", start);
     return text.substring(0, start) + "\"" + name + "\": " + value + text.substring(end);
 }
