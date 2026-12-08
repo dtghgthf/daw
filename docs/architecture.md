@@ -145,9 +145,30 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 
 ## Mixer
 
-- A channel strip is a node with a fader, mute, metering, and taps before and after the fader.
-  Buses and the master use the same node.
-- Channel strips are mono, or stereo as a linked pair. Buses are stereo.
+- A channel strip is a node with a fader, mute, pan, metering, and taps before and after the
+  fader. Buses and the master use the same node (`ChannelStrip` in `src/engine`).
+- Channel strips are mono or stereo; a stereo strip is one node with two channels. Buses are
+  stereo.
+- The taps are the strip's output channels: first the tap before the fader, a copy of the input
+  with one channel per input channel, then the tap after fader, mute and pan, always left and
+  right. A send is a connection from either tap to a bus, and its connection level is the send
+  level, so every send can be taken before or after the fader.
+- Mute acts after the tap before the fader, together with the fader. Sends taken before the fader
+  and listening before the fader go on while the strip is muted.
+- A mono strip pans its channel between left and right along a pan law: each side's level is
+  cos(angle)^e, with the angle from 0 (left) to π/2 (right) and e chosen so that the centre has
+  the level of the engine config file (`panLawDecibels`, shipped value −3 dB, between −6 and
+  −3 dB). A stereo strip uses pan as a balance: the side it moves towards stays at its level, the
+  other one falls along the same law, scaled to start at its level in the centre.
+- Fader, mute and pan act on the level of both sides of the tap after the fader, which ramps like
+  a connection level (`LevelRamp`). A new strip fades in from silence. The fader is a linear
+  factor between 0 and +10 dB (`levelLimit`), like a connection level.
+- Every output channel has a meter: the highest magnitude since the control thread last took it
+  (an atomic the audio thread raises and the control thread swaps with 0), and a clip flag set by
+  a sample above 1 (0 dBFS) that stays until the control thread resets it. How a meter holds and
+  falls is the user interface's part.
+- The control thread reaches a strip through a `std::shared_ptr<ChannelStrip>` it keeps; the graph
+  takes the same pointer with `addNode`.
 - Solo is listening on a solo bus, before or after the fader (PFL or AFL); the main mix stays
   unchanged.
 
@@ -239,7 +260,7 @@ One line per existing target. Add a line whenever a target is added.
 |---|---|---|
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
-| `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
+| `daw_engine` | The audio graph: nodes, connections with levels and ramps, channel strips, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_platform` | Platform layer: where the shipped config files and typefaces are, the menu bar and the audio device types | `daw_juce` |
 | `daw_app` | The application without `main()`: config files, language files, themes and the look drawn from them, the shipped typefaces, the controls and engine configs, the own audio device handling, the menu, the main window with the routing matrix and the settings window with the device settings | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |

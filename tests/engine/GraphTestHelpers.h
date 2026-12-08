@@ -80,6 +80,49 @@ inline ConnectionId requireConnectionId(const Graph& graph, OutputChannel source
     return id.value_or(ConnectionId{});
 }
 
+// A change of a level's target at a sample position.
+struct LevelChange {
+    int position = 0;
+    float target = 0.0f;
+};
+
+// A level at every sample, as LevelRamp ramps it: in a straight line over
+// rampLength samples from wherever it is, starting at 0.
+inline std::vector<float> levelCurve(const std::vector<LevelChange>& changes, int rampLength,
+                                     int numSamples) {
+    std::vector<float> curve(static_cast<std::size_t>(numSamples));
+    float current = 0.0f;
+    float start = 0.0f;
+    float target = 0.0f;
+    float step = 0.0f;
+    int done = rampLength;
+    std::size_t next = 0;
+    for (int sample = 0; sample < numSamples; ++sample) {
+        if (next < changes.size() && changes[next].position == sample) {
+            start = current;
+            target = changes[next++].target;
+            step = (target - start) / static_cast<float>(rampLength);
+            done = 0;
+        }
+        if (done < rampLength) {
+            ++done;
+            current = done == rampLength ? target : start + (step * static_cast<float>(done));
+        }
+        curve[static_cast<std::size_t>(sample)] = current;
+    }
+    return curve;
+}
+
+// Adds input channel `from`, scaled by curve, to channel `to` of expected.
+inline void addWithCurve(juce::AudioBuffer<float>& expected, int to,
+                         const juce::AudioBuffer<float>& input, int from,
+                         const std::vector<float>& curve) {
+    for (int sample = 0; sample < expected.getNumSamples(); ++sample) {
+        expected.addSample(to, sample,
+                           curve[static_cast<std::size_t>(sample)] * input.getSample(from, sample));
+    }
+}
+
 inline void checkAudio(const juce::AudioBuffer<float>& expected,
                        const juce::AudioBuffer<float>& actual) {
     const AudioComparison comparison = compareAudio(expected, actual, defaultTolerance);

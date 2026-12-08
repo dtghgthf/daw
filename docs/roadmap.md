@@ -9,12 +9,11 @@ the git history.
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI. Its remaining steps, in this order:
-   1. Channel strips as nodes of the graph.
-   2. The solo bus.
-   3. The mixer view.
-   4. Routing to buses and hardware outputs, with sends.
-   5. Saving and loading the setup.
-   6. The design's motion.
+   1. The solo bus.
+   2. The mixer view.
+   3. Routing to buses and hardware outputs, with sends.
+   4. Saving and loading the setup.
+   5. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 
@@ -24,8 +23,9 @@ Each point says when it has to be solved at the latest, where that is known.
 
 ### Engine
 
-- `Node` knows no sample rate and has no preparation step before processing starts, only
-  `process()`. With the first node that processes audio.
+- `Node` knows no sample rate and has no preparation step before processing starts; `process()`
+  gets only the ramp length. A node in a running plan can't be prepared on the control thread
+  without a race with the audio thread. With the first plugin.
 - There is no rule for assertions. Audio thread code can't call `jassert` (realtime-rules.md), and
   only invalid graph settings have a defined answer: they are moved to the nearest valid value.
   Before audio settings come from config files.
@@ -69,9 +69,10 @@ Each point says when it has to be solved at the latest, where that is known.
 - The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
   send can go above the fader's +6 dB, up to the +10 dB a connection level allows; whether a send
   lowered to −∞ removes its connection; whether one control sets both connections of a stereo send
-  alike; whether a mono source sending to a stereo bus gets a pan; and, since nothing decides yet
-  where a channel strip's fader sits in the graph, whether sends are taken before or after it.
-  In-ear mixes usually need them taken before. With the first view that sets send levels.
+  alike; whether a mono source sending to a stereo bus before the fader gets a pan, since the
+  strip's pan acts only after the fader; and which tap a new send takes by default. The engine
+  allows both taps for every send, and in-ear mixes usually need the one before the fader. With
+  the first view that sets send levels.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
   not checked. There is no latest time.
@@ -92,6 +93,9 @@ Each point says when it has to be solved at the latest, where that is known.
   controls change state at once. With version 1.
 - The ramp length is read from `config/engine/default.json` at start only, and a change takes
   effect with the next change of device. With the config system.
+- The pan law in `config/engine/default.json` is read at start but reaches no channel strip,
+  because the application doesn't create strips yet. A new strip starts at 0 dB, not muted and
+  centred, and nothing decides yet whether a config file sets these values. With the mixer view.
 - `RoutingMatrix` and `MainWindow` have no automated tests, because they need a window. The owner
   tested them by hand with a real interface. The switch of themes under View > Theme has none
   either, because it needs the running application, and `ThemeLook` has one only for the fader's

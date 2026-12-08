@@ -37,4 +37,14 @@ inline void multiplySamples(float* samples, float factor, int numSamples) noexce
         samples[i] *= factor;
 }
 
+// The highest magnitude of the samples, 0 for none. NaN samples are left out.
+inline float peakMagnitude(const float* samples, int numSamples) noexcept [[clang::nonblocking]] {
+    float peak = 0.0f;
+    for (int i = 0; i < numSamples; ++i) {
+        const float magnitude = samples[i] < 0.0f ? -samples[i] : samples[i];
+        peak = magnitude > peak ? magnitude : peak;
+    }
+    return peak;
+}
+
 } // namespace daw

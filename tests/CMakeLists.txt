@@ -14,6 +14,7 @@ add_executable(daw_tests
     app/ThemeLookTests.cpp
     app/ThemeTests.cpp
     app/TypefacesTests.cpp
+    engine/ChannelStripTests.cpp
     engine/ConnectionLevelGraphTests.cpp
     engine/GraphRendererTests.cpp
     engine/GraphRenderTests.cpp
