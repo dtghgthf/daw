@@ -98,6 +98,3 @@ Each point says when it has to be solved at the latest, where that is known.
 - Two Claude sessions in the same folder share the working tree and `build/`, so the Stop hook of
   one builds the unfinished work of the other. A worktree per session avoids that, but needs its
   own submodule checkout and a first build that compiles JUCE again.
-- Nobody has listened to `tests/references/graph-routing-change.wav` and
-  `tests/references/graph-level-ramps.wav`, as workflow.md asks for every new reference. The render
-  tests compare them with a computed expectation. The owner decides whether that is enough.
