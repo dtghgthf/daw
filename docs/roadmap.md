@@ -8,7 +8,15 @@ the git history.
 
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
-   plugins, no MIDI.
+   plugins, no MIDI. It comes in eight steps, in this order:
+   1. Own device handling without JUCE's `AudioDeviceManager`, and a device settings window.
+   2. Fades when a node is removed and when the device changes.
+   3. Channel strips as nodes of the graph.
+   4. The solo bus.
+   5. The mixer view.
+   6. Routing to buses and hardware outputs, with sends.
+   7. Saving and loading the setup.
+   8. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 

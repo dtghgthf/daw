@@ -121,6 +121,14 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
     the device starts and again whenever the block size or the number of outputs grows.
   - It frees the test tone on the audio thread when the tone has played.
 
+## Mixer
+
+- A channel strip is a node with a fader, mute, metering, and taps before and after the fader.
+  Buses and the master use the same node.
+- Channel strips are mono, or stereo as a linked pair. Buses are stereo.
+- Solo is listening on a solo bus, before or after the fader (PFL or AFL); the main mix stays
+  unchanged.
+
 ## Planned features that must stay possible
 
 These features are not built yet. Every design decision is checked against them, so that none of
