@@ -1,4 +1,5 @@
 {
     "version": 1,
-    "rampMilliseconds": 10
+    "rampMilliseconds": 10,
+    "panLawDecibels": -3
 }

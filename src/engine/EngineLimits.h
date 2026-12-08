@@ -17,4 +17,9 @@ inline constexpr int rampLengthLimit = 192000;
 // The highest level of a connection or a channel strip's fader as a linear factor, +10 dB.
 inline constexpr float levelLimit = 3.16227766f;
 
+// The level of both sides of a mono channel strip panned to the centre, as a linear factor: from
+// −6 dB, where the two levels add up to 1, to −3 dB, where their powers add up to about 1.
+inline constexpr float quietestPanCentre = 0.5f;
+inline constexpr float loudestPanCentre = 0.70794578f;
+
 } // namespace daw
