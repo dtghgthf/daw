@@ -9,6 +9,7 @@
 
 #include <array>
 #include <map>
+#include <vector>
 
 namespace daw {
 
@@ -129,5 +130,16 @@ inline constexpr int newestThemeVersion = 2;
 // surface and the selection text; every other value stays as it was, so the caller passes a copy
 // of the default theme.
 [[nodiscard]] ConfigError loadTheme(const juce::File& file, Theme& theme);
+
+struct ThemeFailure {
+    juce::File file;
+    ConfigError error;
+};
+
+// Loads defaultFile into theme, or if it can't be loaded the first other theme file in its folder,
+// in sorted order, that can. Returns the file loaded, or a File without a path if none could be.
+// Every file that couldn't be loaded is added to failures.
+[[nodiscard]] juce::File loadStartTheme(const juce::File& defaultFile, Theme& theme,
+                                        std::vector<ThemeFailure>& failures);
 
 } // namespace daw

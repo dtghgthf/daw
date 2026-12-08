@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace daw {
 
@@ -278,6 +279,22 @@ ConfigError loadTheme(const juce::File& file, Theme& theme) {
     if (content["trackColours"].size() != trackColourCount)
         return {.problem = ConfigProblem::invalidValue, .detail = "trackColours"};
     theme = std::move(loaded);
+    return {};
+}
+
+juce::File loadStartTheme(const juce::File& defaultFile, Theme& theme,
+                          std::vector<ThemeFailure>& failures) {
+    juce::Array<juce::File> files =
+        defaultFile.getParentDirectory().findChildFiles(juce::File::findFiles, false, "*.json");
+    files.sort();
+    files.removeFirstMatchingValue(defaultFile);
+    files.insert(0, defaultFile);
+    for (const juce::File& file : files) {
+        const ConfigError error = loadTheme(file, theme);
+        if (error.problem == ConfigProblem::none)
+            return file;
+        failures.push_back({.file = file, .error = error});
+    }
     return {};
 }
 

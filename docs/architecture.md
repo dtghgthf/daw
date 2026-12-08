@@ -165,7 +165,8 @@ them gets blocked. How they are implemented is decided when they are built.
   the first icon, when Lucide ships. Colours are written as `#RRGGBB`, or `#RRGGBBAA` where a role
   is translucent. A version 1 file is migrated: its background becomes the background, its accent
   the selection surface and its text on accent the selection text; every other value comes from
-  the default theme, `neutral-dark.json`.
+  the default theme, `neutral-dark.json`. If that file can't be loaded at start, the first other
+  shipped theme that can takes its place until the application quits.
 - `ThemeLook`, a subclass of JUCE's `LookAndFeel_V4`, draws JUCE's controls with the theme, and
   the menu View > Theme switches between the theme files in `config/themes/`.
 - The application ships Space Grotesk and Necto Mono and registers them at start. A theme that

@@ -17,6 +17,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace daw {
 
@@ -47,16 +48,17 @@ public:
         // Until a theme file is loaded, JUCE's own look applies. The default theme also fills a
         // theme file in version 1 and stands in for a typeface that isn't available.
         const juce::File themeFolder = config.getChildFile("themes");
-        const juce::File defaultThemeFile = themeFolder.getChildFile("neutral-dark.json");
         menu = std::make_unique<MainMenu>(language, themeFolder,
                                           [this](const juce::File& file) { chooseTheme(file); });
-        if (const ConfigError error = loadTheme(defaultThemeFile, defaultTheme);
-            error.problem != ConfigProblem::none) {
-            problems.add(describeConfigError(language, defaultThemeFile, error));
-        } else {
+        std::vector<ThemeFailure> themeFailures;
+        const juce::File startTheme = loadStartTheme(themeFolder.getChildFile("neutral-dark.json"),
+                                                     defaultTheme, themeFailures);
+        for (const ThemeFailure& failure : themeFailures)
+            problems.add(describeConfigError(language, failure.file, failure.error));
+        if (startTheme != juce::File()) {
             theme = defaultTheme;
             applyTheme();
-            menu->setCurrentTheme(defaultThemeFile);
+            menu->setCurrentTheme(startTheme);
         }
         setMenuBar(menu.get());
 

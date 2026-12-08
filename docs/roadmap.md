@@ -71,6 +71,9 @@ Each point says when it has to be solved at the latest, where that is known.
   and theme files come only from the application bundle, the user can't select other files yet,
   and the theme chosen under View > Theme isn't saved. With the config system, which also decides
   where user files live.
+- At start, a theme that stands in for `neutral-dark.json` is used as it is: a file in version 1
+  would set only three colours, and its typefaces aren't checked. Today only the shipped themes,
+  both in version 2, can stand in. With the config system, when users can add theme files.
 - Keyboard focus isn't drawn. The style guide asks for a 1 px outline 2 px away from the control,
   but JUCE draws its focus outline after a mouse click too, and the controls of its device
   settings don't ask for one. With the first own control that takes keyboard focus.

@@ -10,6 +10,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <tuple>
+#include <vector>
 
 namespace daw::test {
 
@@ -49,6 +51,30 @@ void removeValue(const juce::var& content, const juce::String& section, const ju
 ConfigError loadContent(Theme& theme, const juce::var& content) {
     return loadText(theme, juce::JSON::toString(content));
 }
+
+// A folder of theme files that is deleted with its files at the end of the test.
+class ThemeFolder {
+public:
+    ThemeFolder() { REQUIRE(folder.createDirectory()); }
+    ~ThemeFolder() { folder.deleteRecursively(); }
+    ThemeFolder(const ThemeFolder&) = delete;
+    ThemeFolder& operator=(const ThemeFolder&) = delete;
+    ThemeFolder(ThemeFolder&&) = delete;
+    ThemeFolder& operator=(ThemeFolder&&) = delete;
+
+    [[nodiscard]] juce::File add(const juce::String& name, const juce::String& text) const {
+        const juce::File file = folder.getChildFile(name + ".json");
+        REQUIRE(file.replaceWithText(text));
+        return file;
+    }
+    [[nodiscard]] juce::File addShipped(const juce::String& name) const {
+        return add(name, shippedTheme(name).loadFileAsString());
+    }
+
+private:
+    juce::File folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getNonexistentChildFile("themes", "");
+};
 
 } // namespace
 
@@ -280,6 +306,48 @@ TEST_CASE("A theme file of a newer version is rejected", "[app][theme]") {
     const ConfigError error = loadText(theme, R"({ "version": 3 })");
 
     CHECK(error.problem == ConfigProblem::newerVersion);
+}
+
+TEST_CASE("The start theme is the default theme file", "[app][theme]") {
+    const ThemeFolder themes;
+    const juce::File defaultFile = themes.addShipped("neutral-dark");
+    std::ignore = themes.addShipped("console");
+
+    Theme theme;
+    std::vector<ThemeFailure> failures;
+    CHECK(loadStartTheme(defaultFile, theme, failures) == defaultFile);
+    CHECK(failures.empty());
+    CHECK(theme.colours.background == juce::Colour(0xff16171b));
+}
+
+TEST_CASE("Without the default theme the start theme is the first other one that loads",
+          "[app][theme]") {
+    const ThemeFolder themes;
+    const juce::File defaultFile = themes.add("neutral-dark", "{");
+    const juce::File broken = themes.add("a-broken", R"({ "version": 2 })");
+    const juce::File console = themes.addShipped("console");
+
+    Theme theme;
+    std::vector<ThemeFailure> failures;
+    CHECK(loadStartTheme(defaultFile, theme, failures) == console);
+    REQUIRE(failures.size() == 2);
+    CHECK(failures[0].file == defaultFile);
+    CHECK(failures[0].error.problem == ConfigProblem::invalidJson);
+    CHECK(failures[1].file == broken);
+    CHECK(failures[1].error.problem == ConfigProblem::invalidValue);
+    CHECK(theme.colours.background == juce::Colour(0xff1a2fbf));
+}
+
+TEST_CASE("Without a theme that loads the start theme leaves the theme unchanged", "[app][theme]") {
+    const ThemeFolder themes;
+    const juce::File defaultFile = themes.add("neutral-dark", "{");
+
+    Theme theme;
+    theme.colours.background = juce::Colours::green;
+    std::vector<ThemeFailure> failures;
+    CHECK(loadStartTheme(defaultFile, theme, failures) == juce::File());
+    CHECK(failures.size() == 1);
+    CHECK(theme.colours.background == juce::Colours::green);
 }
 
 } // namespace daw::test
