@@ -40,7 +40,7 @@ void Graph::changeSettings(const GraphSettings& settings) {
     edited.rampLength = std::clamp(settings.rampLength, 0, rampLengthLimit);
 }
 
-NodeId Graph::addNode(std::unique_ptr<Node> node) {
+NodeId Graph::addNode(std::shared_ptr<Node> node) {
     const NodeId id{nextId++};
     edited.nodes[id] = {.numInputs = node->numInputChannels(),
                         .numOutputs = node->numOutputChannels(),

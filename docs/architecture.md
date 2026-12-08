@@ -75,6 +75,9 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   silently and fades out from where it was once processing starts again.
 - The ramp length comes from the engine config file in milliseconds (`config/engine/`, shipped
   value 10 ms) and reaches the graph in samples with `changeSettings`. 0 switches at once.
+- A node gets the ramp length with every call of `process`, from the render plan, so that the
+  levels inside a node ramp like the connections and the length changes with the plan. A node
+  knows no sample rate and has no preparation step.
 
 ### Render plans and their handover
 

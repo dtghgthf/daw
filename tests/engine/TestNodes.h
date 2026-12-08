@@ -17,7 +17,7 @@ public:
         : Node(numChannels, numChannels), gain(gainFactor) {}
 
     void process(std::span<const float* const> inputs, std::span<float* const> outputs,
-                 int numSamples) noexcept [[clang::nonblocking]] override {
+                 int numSamples, int /*rampLength*/) noexcept [[clang::nonblocking]] override {
         for (std::size_t channel = 0; channel < outputs.size(); ++channel) {
             for (int i = 0; i < numSamples; ++i)
                 outputs[channel][i] = gain * inputs[channel][i];
@@ -42,7 +42,7 @@ public:
     CountedNode& operator=(CountedNode&&) = delete;
 
     void process(std::span<const float* const> inputs, std::span<float* const> outputs,
-                 int numSamples) noexcept [[clang::nonblocking]] override {
+                 int numSamples, int /*rampLength*/) noexcept [[clang::nonblocking]] override {
         copySamples(outputs.front(), inputs.front(), numSamples);
     }
 
@@ -57,7 +57,7 @@ public:
     explicit ProcessCountingNode(int& processCounter) : Node(1, 1), calls(&processCounter) {}
 
     void process(std::span<const float* const> inputs, std::span<float* const> outputs,
-                 int numSamples) noexcept [[clang::nonblocking]] override {
+                 int numSamples, int /*rampLength*/) noexcept [[clang::nonblocking]] override {
         ++*calls;
         copySamples(outputs.front(), inputs.front(), numSamples);
     }

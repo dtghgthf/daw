@@ -66,8 +66,9 @@ public:
     // and are silent until the channel exists again.
     void changeSettings(const GraphSettings& settings);
 
-    // node must not be empty. Its id is valid once commit() succeeds.
-    NodeId addNode(std::unique_ptr<Node> node);
+    // node must not be empty. A node belongs to one graph and is added once: the render plan would
+    // otherwise process it twice per block. Its id is valid once commit() succeeds.
+    NodeId addNode(std::shared_ptr<Node> node);
 
     // Removes the node together with all of its connections. The connections fade out first, and
     // the node keeps processing until removeFadedOut() finds them silent. Its id is unknown to

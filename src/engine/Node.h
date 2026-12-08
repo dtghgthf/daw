@@ -28,9 +28,10 @@ public:
 
     // Runs on the audio thread. inputs and outputs hold one pointer per channel, each to
     // numSamples samples. An input never shares memory with an output. Every output channel has to
-    // be written completely.
+    // be written completely. rampLength is the length of the graph's level ramps in samples, for
+    // nodes that change levels without clicks.
     virtual void process(std::span<const float* const> inputs, std::span<float* const> outputs,
-                         int numSamples) noexcept [[clang::nonblocking]] = 0;
+                         int numSamples, int rampLength) noexcept [[clang::nonblocking]] = 0;
 
 private:
     int numInputs;

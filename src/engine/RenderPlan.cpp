@@ -140,7 +140,7 @@ void RenderPlan::renderPart(std::span<const float* const> hardwareInputs,
 
     for (const Step& step : steps) {
         computeSums(step.sums, numSamples);
-        step.node->process(step.inputs, step.outputs, numSamples);
+        step.node->process(step.inputs, step.outputs, numSamples, rampLength);
     }
 
     computeSums(hardwareOutputSums, numSamples);
