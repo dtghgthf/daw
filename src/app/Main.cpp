@@ -2,6 +2,7 @@
 
 #include "app/AudioEngine.h"
 #include "app/ConfigFile.h"
+#include "app/EngineConfig.h"
 #include "app/Language.h"
 #include "app/MainWindow.h"
 #include "app/Theme.h"
@@ -60,7 +61,15 @@ public:
         lookAndFeel.setColourScheme(colourScheme(theme));
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
-        engine = std::make_unique<AudioEngine>();
+        // Until an engine config file is loaded, levels switch without a ramp.
+        EngineConfig engineConfig;
+        const juce::File engineFile = config.getChildFile("engine/default.json");
+        if (const ConfigError error = loadEngineConfig(engineFile, engineConfig);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, engineFile, error));
+        }
+
+        engine = std::make_unique<AudioEngine>(engineConfig);
         if (const juce::String error = engine->openDefaultDevice(); error.isNotEmpty())
             problems.add(language.text("device.openFailed").replace("{detail}", error));
 

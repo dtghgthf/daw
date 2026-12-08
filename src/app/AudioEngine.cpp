@@ -4,6 +4,8 @@
 
 #include "engine/EngineLimits.h"
 
+#include <cmath>
+
 namespace daw {
 
 namespace {
@@ -20,9 +22,10 @@ juce::StringArray limited(juce::StringArray names) {
 
 } // namespace
 
-AudioEngine::AudioEngine()
-    : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1}, renderer),
-      callback(renderer) {
+AudioEngine::AudioEngine(const EngineConfig& config)
+    : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1, .rampLength = 0},
+            renderer),
+      callback(renderer), rampMilliseconds(config.rampMilliseconds) {
     deviceManager.addChangeListener(this);
     deviceManager.addAudioCallback(&callback);
     collection.startTimer(collectionIntervalMs);
@@ -71,10 +74,12 @@ void AudioEngine::changeListenerCallback([[maybe_unused]] juce::ChangeBroadcaste
     // Until the new plan arrives, the renderer plays the old one, which copes with other channel
     // counts and block sizes.
     juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
+    const double sampleRate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
     graph.changeSettings(
         {.hardwareInputs = inputNames().size(),
          .hardwareOutputs = outputNames().size(),
-         .maxBlockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 1});
+         .maxBlockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 1,
+         .rampLength = static_cast<int>(std::lround(rampMilliseconds * sampleRate / 1000.0))});
 
     // Routing edits are committed at once, so only the settings are pending and can't form a
     // cycle.

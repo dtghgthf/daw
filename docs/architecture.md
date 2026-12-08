@@ -72,7 +72,8 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   `AudioEngine` calls with the collection of retired plans, then removes it with a new plan.
   Without audio processing, the connection waits silently and fades out from where it was once
   processing starts again.
-- The ramp length reaches the graph in samples with `changeSettings`. 0 switches at once.
+- The ramp length comes from the engine config file in milliseconds (`config/engine/`, shipped
+  value 10 ms) and reaches the graph in samples with `changeSettings`. 0 switches at once.
 
 ### Render plans and their handover
 
@@ -152,7 +153,8 @@ them gets blocked. How they are implemented is decided when they are built.
   built-in texts, keyed by JUCE's English original; they reach JUCE through `TRANS()`. A text
   missing from the file shows its id. A message about a config file that can't be loaded names the
   file and the position even then, so that a broken language file can still be found.
-- The shipped config files are in `config/`, one folder per area: `languages/` and `themes/`.
+- The shipped config files are in `config/`, one folder per area: `engine/`, `languages/` and
+  `themes/`.
 - Every config file carries a version number (`"version": 1`). Older versions are migrated when
   loaded, newer versions are rejected with a message.
 - Config files are never loaded or validated on the audio thread. Values that affect the engine
@@ -185,7 +187,7 @@ One line per existing target. Add a line whenever a target is added.
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
 | `daw_platform` | Platform layer: where the shipped config files are | `daw_juce` |
-| `daw_app` | The application without `main()`: config files, language files, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files, the engine config, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()` and the shipped config files | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 

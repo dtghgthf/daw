@@ -59,6 +59,8 @@ Each point says when it has to be solved at the latest, where that is known.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, and the user can't select others yet.
   With the config system, which also decides where user files live.
+- The ramp length is read from `config/engine/default.json` at start only, and a change takes
+  effect with the next change of device. With the config system.
 - `AudioEngine`, `RoutingMatrix` and `MainWindow` have no automated tests, because they need a
   real audio device or a window. The owner tested them by hand with a real interface.
 

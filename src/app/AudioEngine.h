@@ -3,6 +3,7 @@
 #pragma once
 
 #include "app/DeviceCallback.h"
+#include "app/EngineConfig.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
 
@@ -15,7 +16,7 @@ namespace daw {
 // the control thread of the graph.
 class AudioEngine final : private juce::ChangeListener {
 public:
-    AudioEngine();
+    explicit AudioEngine(const EngineConfig& config);
     // Stops the device callback before the graph and the renderer are deleted.
     ~AudioEngine() override;
 
@@ -54,6 +55,7 @@ private:
     DeviceCallback callback;
     juce::AudioDeviceManager deviceManager;
     juce::ChangeBroadcaster changes;
+    double rampMilliseconds;
     juce::TimedCallback collection{[this] {
         graph.removeSilentConnections();
         renderer.collectRetiredPlans();
