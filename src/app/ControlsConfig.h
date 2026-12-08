@@ -23,12 +23,28 @@ struct FaderBehaviour {
     double fineDivisor = 1.0;
 };
 
+// How a meter shows the levels it receives. Until a controls config file is loaded, the scale
+// reaches down to the quietest level a setting may name, the high colour starts at 0 dBFS and the
+// level falls at once, without a held peak.
+struct MeterBehaviour {
+    // The level at the bottom of the scale, in dBFS. The top is 0 dBFS.
+    double floorDecibels = -144.0;
+    // Where the high colour starts, in dBFS.
+    double highDecibels = 0.0;
+    // How long the highest level of the last moment stays lit.
+    double holdSeconds = 0.0;
+    // How fast the level falls after a peak. 0 falls at once.
+    double fallDecibelsPerSecond = 0.0;
+};
+
 // The settings of a controls config file: the behaviour of controls, not their look.
 struct ControlsConfig {
     FaderBehaviour fader;
+    MeterBehaviour meter;
 };
 
-inline constexpr int newestControlsConfigVersion = 1;
+// Version 2 added the meter. A file in version 1 leaves it as it was.
+inline constexpr int newestControlsConfigVersion = 2;
 
 // On error the settings stay as they were.
 [[nodiscard]] ConfigError loadControlsConfig(const juce::File& file, ControlsConfig& config);

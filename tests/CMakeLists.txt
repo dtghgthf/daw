@@ -10,6 +10,7 @@ add_executable(daw_tests
     app/FaderTests.cpp
     app/LanguageTests.cpp
     app/MainMenuTests.cpp
+    app/MeterBallisticsTests.cpp
     app/MixerConfigTests.cpp
     app/TestDevice.cpp
     app/ThemeLookTests.cpp

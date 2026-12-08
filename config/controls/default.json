@@ -1,10 +1,16 @@
 {
-    "version": 1,
+    "version": 2,
     "fader": {
         "unityPosition": 0.75,
         "topDecibels": 6,
         "decadeDecibels": 60,
         "doubleClickDecibels": 0,
         "fineDivisor": 10
+    },
+    "meter": {
+        "floorDecibels": -60,
+        "highDecibels": -6,
+        "holdSeconds": 1.5,
+        "fallDecibelsPerSecond": 48
     }
 }

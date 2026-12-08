@@ -19,14 +19,17 @@ constexpr double quietestDecibels = -144.0;
 constexpr double largestDecadeDecibels = 200.0;
 constexpr double largestFineDivisor = 100.0;
 
-// Reads a number at "fader.<name>" and keeps the first invalid path.
-double readNumber(const juce::var& fader, const char* name, double minimum, double maximum,
-                  juce::String& invalidPath) {
-    const juce::var& value = fader[name];
+constexpr double longestHoldSeconds = 60.0;
+constexpr double fastestFallDecibelsPerSecond = 10000.0;
+
+// Reads a number at "<section>.<name>" and keeps the first invalid path.
+double readNumber(const juce::var& content, const char* section, const char* name, double minimum,
+                  double maximum, juce::String& invalidPath) {
+    const juce::var& value = content[section][name];
     const bool isNumber = value.isInt() || value.isInt64() || value.isDouble();
     if (!isNumber || static_cast<double>(value) < minimum || static_cast<double>(value) > maximum) {
         if (invalidPath.isEmpty())
-            invalidPath = juce::String("fader.") + name;
+            invalidPath = juce::String(section) + "." + name;
         return minimum;
     }
     return static_cast<double>(value);
@@ -43,25 +46,42 @@ ConfigError loadControlsConfig(const juce::File& file, ControlsConfig& config) {
 
     const double levelLimitDecibels =
         juce::Decibels::gainToDecibels(static_cast<double>(levelLimit));
-    const juce::var& fader = content["fader"];
     juce::String invalidPath;
     FaderBehaviour behaviour;
-    behaviour.unityPosition = readNumber(fader, "unityPosition", 0.0, 1.0, invalidPath);
-    behaviour.topDecibels = readNumber(fader, "topDecibels", 0.0, levelLimitDecibels, invalidPath);
+    behaviour.unityPosition = readNumber(content, "fader", "unityPosition", 0.0, 1.0, invalidPath);
+    behaviour.topDecibels =
+        readNumber(content, "fader", "topDecibels", 0.0, levelLimitDecibels, invalidPath);
     behaviour.decadeDecibels =
-        readNumber(fader, "decadeDecibels", 0.0, largestDecadeDecibels, invalidPath);
-    behaviour.doubleClickDecibels = readNumber(fader, "doubleClickDecibels", quietestDecibels,
-                                               behaviour.topDecibels, invalidPath);
-    behaviour.fineDivisor = readNumber(fader, "fineDivisor", 1.0, largestFineDivisor, invalidPath);
+        readNumber(content, "fader", "decadeDecibels", 0.0, largestDecadeDecibels, invalidPath);
+    behaviour.doubleClickDecibels = readNumber(content, "fader", "doubleClickDecibels",
+                                               quietestDecibels, behaviour.topDecibels, invalidPath);
+    behaviour.fineDivisor =
+        readNumber(content, "fader", "fineDivisor", 1.0, largestFineDivisor, invalidPath);
     // A fader needs room below 0 dB, and its level has to fall towards the bottom.
     if (invalidPath.isEmpty() && behaviour.unityPosition <= 0.0)
         invalidPath = "fader.unityPosition";
     if (invalidPath.isEmpty() && behaviour.decadeDecibels <= 0.0)
         invalidPath = "fader.decadeDecibels";
+
+    MeterBehaviour meter = config.meter;
+    if (static_cast<int>(content["version"]) >= 2) {
+        meter.floorDecibels =
+            readNumber(content, "meter", "floorDecibels", quietestDecibels, 0.0, invalidPath);
+        meter.highDecibels = readNumber(content, "meter", "highDecibels", meter.floorDecibels, 0.0,
+                                        invalidPath);
+        meter.holdSeconds =
+            readNumber(content, "meter", "holdSeconds", 0.0, longestHoldSeconds, invalidPath);
+        meter.fallDecibelsPerSecond = readNumber(content, "meter", "fallDecibelsPerSecond", 0.0,
+                                                 fastestFallDecibelsPerSecond, invalidPath);
+        // The scale needs room between its bottom and 0 dBFS.
+        if (invalidPath.isEmpty() && meter.floorDecibels >= 0.0)
+            invalidPath = "meter.floorDecibels";
+    }
     if (invalidPath.isNotEmpty())
         return {.problem = ConfigProblem::invalidValue, .detail = invalidPath};
 
     config.fader = behaviour;
+    config.meter = meter;
     return {};
 }
 

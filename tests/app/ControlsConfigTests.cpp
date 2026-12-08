@@ -95,6 +95,64 @@ TEST_CASE("An invalid controls config leaves the settings unchanged", "[app][con
     CHECK(config.fader.fineDivisor == Catch::Approx(3.0));
 }
 
+TEST_CASE("The shipped controls config sets the meter of the design", "[app][controls]") {
+    const MeterBehaviour meter = shippedConfig().meter;
+
+    CHECK(meter.floorDecibels == Catch::Approx(-60.0));
+    CHECK(meter.highDecibels == Catch::Approx(-6.0));
+    CHECK(meter.holdSeconds == Catch::Approx(1.5));
+    CHECK(meter.fallDecibelsPerSecond == Catch::Approx(48.0));
+}
+
+TEST_CASE("A controls config in version 1 leaves the meter as it was", "[app][controls]") {
+    ControlsConfig config;
+    config.meter.holdSeconds = 2.0;
+    const ConfigError error = loadText(config, R"({ "unityPosition": 0.5, "topDecibels": 6,
+        "decadeDecibels": 60, "doubleClickDecibels": 0, "fineDivisor": 10 })");
+
+    CHECK(error.problem == ConfigProblem::none);
+    CHECK(config.fader.unityPosition == Catch::Approx(0.5));
+    CHECK(config.meter.holdSeconds == Catch::Approx(2.0));
+}
+
+TEST_CASE("An invalid meter leaves the controls config unchanged", "[app][controls]") {
+    ControlsConfig config;
+    config.meter.holdSeconds = 2.0;
+    juce::String meter;
+    juce::String path;
+
+    SECTION("Floor at 0 dBFS") {
+        meter = R"({ "floorDecibels": 0, "highDecibels": 0, "holdSeconds": 1,
+                     "fallDecibelsPerSecond": 48 })";
+        path = "meter.floorDecibels";
+    }
+    SECTION("High colour below the floor") {
+        meter = R"({ "floorDecibels": -60, "highDecibels": -70, "holdSeconds": 1,
+                     "fallDecibelsPerSecond": 48 })";
+        path = "meter.highDecibels";
+    }
+    SECTION("Negative hold time") {
+        meter = R"({ "floorDecibels": -60, "highDecibels": -6, "holdSeconds": -1,
+                     "fallDecibelsPerSecond": 48 })";
+        path = "meter.holdSeconds";
+    }
+    SECTION("Missing fall") {
+        meter = R"({ "floorDecibels": -60, "highDecibels": -6, "holdSeconds": 1 })";
+        path = "meter.fallDecibelsPerSecond";
+    }
+
+    const juce::TemporaryFile file(".json");
+    REQUIRE(file.getFile().replaceWithText(
+        R"({ "version": 2, "fader": { "unityPosition": 0.75, "topDecibels": 6,
+             "decadeDecibels": 60, "doubleClickDecibels": 0, "fineDivisor": 10 }, "meter": )" +
+        meter + " }"));
+    const ConfigError error = loadControlsConfig(file.getFile(), config);
+
+    CHECK(error.problem == ConfigProblem::invalidValue);
+    CHECK(error.detail == path);
+    CHECK(config.meter.holdSeconds == Catch::Approx(2.0));
+}
+
 TEST_CASE("The fader taper puts 0 dB at three quarters and +6 dB at the top", "[app][controls]") {
     const FaderBehaviour fader = shippedConfig().fader;
 
