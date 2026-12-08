@@ -6,6 +6,7 @@ add_executable(daw_tests
     app/DeviceCallbackTests.cpp
     app/EngineConfigTests.cpp
     app/LanguageTests.cpp
+    app/ThemeLookTests.cpp
     app/ThemeTests.cpp
     app/TypefacesTests.cpp
     engine/ConnectionLevelGraphTests.cpp

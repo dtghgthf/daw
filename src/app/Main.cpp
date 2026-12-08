@@ -7,6 +7,7 @@
 #include "app/Language.h"
 #include "app/MainWindow.h"
 #include "app/Theme.h"
+#include "app/ThemeLook.h"
 #include "app/Typefaces.h"
 #include "platform/ShippedFiles.h"
 
@@ -17,18 +18,6 @@
 namespace daw {
 
 namespace {
-
-// JUCE's dark colour scheme with the theme's surfaces and selection colours in place of JUCE's own.
-juce::LookAndFeel_V4::ColourScheme colourScheme(const ThemeColours& colours) {
-    using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
-    juce::LookAndFeel_V4::ColourScheme scheme = juce::LookAndFeel_V4::getDarkColourScheme();
-    scheme.setUIColour(UIColour::windowBackground, colours.background);
-    scheme.setUIColour(UIColour::menuBackground, colours.menu);
-    scheme.setUIColour(UIColour::defaultFill, colours.selectionSurface);
-    scheme.setUIColour(UIColour::highlightedFill, colours.selectionSurface);
-    scheme.setUIColour(UIColour::highlightedText, colours.selectionText);
-    return scheme;
-}
 
 class Application final : public juce::JUCEApplication {
 public:
@@ -52,21 +41,15 @@ public:
             problems.add(
                 language.text("typeface.cannotLoad").replace("{file}", file.getFullPathName()));
 
-        // Until a theme file is loaded, JUCE's own colours apply.
-        using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
-        const juce::LookAndFeel_V4::ColourScheme jucesScheme =
-            juce::LookAndFeel_V4::getDarkColourScheme();
-        theme.colours.background = jucesScheme.getUIColour(UIColour::windowBackground);
-        theme.colours.menu = jucesScheme.getUIColour(UIColour::menuBackground);
-        theme.colours.selectionSurface = jucesScheme.getUIColour(UIColour::defaultFill);
-        theme.colours.selectionText = jucesScheme.getUIColour(UIColour::highlightedText);
+        // Until a theme file is loaded, JUCE's own look applies.
         const juce::File themeFile = config.getChildFile("themes/neutral-dark.json");
         if (const ConfigError error = loadTheme(themeFile, theme);
             error.problem != ConfigProblem::none) {
             problems.add(describeConfigError(language, themeFile, error));
+        } else {
+            look = std::make_unique<ThemeLook>(theme);
+            juce::LookAndFeel::setDefaultLookAndFeel(look.get());
         }
-        lookAndFeel.setColourScheme(colourScheme(theme.colours));
-        juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
         // Until an engine config file is loaded, levels switch without a ramp.
         EngineConfig engineConfig;
@@ -113,7 +96,7 @@ private:
     Typefaces typefaces;
     Theme theme;
     ControlsConfig controls;
-    juce::LookAndFeel_V4 lookAndFeel;
+    std::unique_ptr<ThemeLook> look;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<MainWindow> window;
 };
