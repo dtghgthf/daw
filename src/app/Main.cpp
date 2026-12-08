@@ -6,6 +6,7 @@
 #include "app/Language.h"
 #include "app/MainWindow.h"
 #include "app/Theme.h"
+#include "app/Typefaces.h"
 #include "platform/ShippedFiles.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -45,6 +46,10 @@ public:
         // setCurrentMappings takes ownership.
         juce::LocalisedStrings::setCurrentMappings(
             std::make_unique<juce::LocalisedStrings>(language.juceTranslations(), false).release());
+
+        for (const juce::File& file : typefaces.load(shippedFontFolder()))
+            problems.add(
+                language.text("typeface.cannotLoad").replace("{file}", file.getFullPathName()));
 
         // Until a theme file is loaded, JUCE's own colours apply.
         using UIColour = juce::LookAndFeel_V4::ColourScheme::UIColour;
@@ -98,6 +103,7 @@ public:
 
 private:
     Language language;
+    Typefaces typefaces;
     Theme theme;
     juce::LookAndFeel_V4 lookAndFeel;
     std::unique_ptr<AudioEngine> engine;

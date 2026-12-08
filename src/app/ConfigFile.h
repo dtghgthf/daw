@@ -14,13 +14,15 @@ enum class ConfigProblem {
     invalidVersion,
     newerVersion,
     invalidValue,
+    missingTypeface,
 };
 
 // What went wrong while loading a config file. The language file turns it into text.
 struct ConfigError {
     ConfigProblem problem = ConfigProblem::none;
     // invalidJson: line, column and JUCE's description. newerVersion: the file's version.
-    // invalidValue: the path of the value, such as "colours.accent".
+    // invalidValue: the path of the value, such as "colours.text". missingTypeface: the paths of
+    // the family names that were replaced.
     juce::String detail;
 };
 

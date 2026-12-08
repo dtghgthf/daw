@@ -203,9 +203,9 @@ One line per existing target. Add a line whenever a target is added.
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
-| `daw_platform` | Platform layer: where the shipped config files are | `daw_juce` |
-| `daw_app` | The application without `main()`: config files, language files, the engine config, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
-| `daw` | The application bundle with `main()` and the shipped config files | `daw_app`, `daw_platform` |
+| `daw_platform` | Platform layer: where the shipped config files and typefaces are | `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files, themes, the shipped typefaces, the engine config, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
+| `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 
 ## Platforms
@@ -218,9 +218,17 @@ One line per existing target. Add a line whenever a target is added.
 
 ## Dependencies
 
-Both are git submodules pinned to a release tag.
+The libraries are git submodules pinned to a release tag.
 
 | Library | Version | Path | Licence |
 |---|---|---|---|
 | JUCE | 9.0.7 | `external/JUCE` | AGPLv3 or commercial; this project uses it under AGPLv3 |
 | Catch2 | 3.16.1 | `external/Catch2` | BSL-1.0, only used by the tests |
+
+The typefaces are copied into the repository with their licence texts, only in the weights the
+design uses (style-guide.md, section Type).
+
+| Typeface | Version | Files | Licence |
+|---|---|---|---|
+| Space Grotesk | 2.000 | `resources/fonts/SpaceGrotesk-*.otf`: Regular, Medium, SemiBold | SIL OFL 1.1, `resources/fonts/OFL-SpaceGrotesk.txt` |
+| Necto Mono | 1.500 | `resources/fonts/NectoMono-Regular.otf` | SIL OFL 1.1, `resources/fonts/OFL-NectoMono.txt` |

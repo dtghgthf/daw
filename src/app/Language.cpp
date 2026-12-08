@@ -51,6 +51,8 @@ juce::String problemId(ConfigProblem problem) {
         return "config.newerVersion";
     case ConfigProblem::invalidValue:
         return "config.invalidValue";
+    case ConfigProblem::missingTypeface:
+        return "config.missingTypeface";
     }
     return {};
 }

@@ -7,6 +7,8 @@
         "config.invalidVersion": "{file} has no valid version number.",
         "config.newerVersion": "{file} has version {detail}, which is newer than this application can read.",
         "config.invalidValue": "{file} has an invalid value at {detail}.",
+        "config.missingTypeface": "{file} names a typeface at {detail} that isn't installed. The shipped typeface is used instead.",
+        "typeface.cannotLoad": "{file} can't be loaded as a typeface. A system typeface is shown in its place.",
         "device.openFailed": "The audio device can't be opened ({detail}). Choose another device in the device settings.",
         "message.close": "Close",
         "app.microphonePermission": "The inputs of your audio interface are played through its outputs.",

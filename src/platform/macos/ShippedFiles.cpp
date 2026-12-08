@@ -4,9 +4,17 @@
 
 namespace daw {
 
-juce::File shippedConfigFolder() {
+namespace {
+
+juce::File resourcesFolder() {
     return juce::File::getSpecialLocation(juce::File::currentApplicationFile)
-        .getChildFile("Contents/Resources/config");
+        .getChildFile("Contents/Resources");
 }
+
+} // namespace
+
+juce::File shippedConfigFolder() { return resourcesFolder().getChildFile("config"); }
+
+juce::File shippedFontFolder() { return resourcesFolder().getChildFile("fonts"); }
 
 } // namespace daw

@@ -10,4 +10,8 @@ namespace daw {
 // repository.
 [[nodiscard]] juce::File shippedConfigFolder();
 
+// The folder with the typefaces that ship with the application, like `resources/fonts/` in the
+// repository.
+[[nodiscard]] juce::File shippedFontFolder();
+
 } // namespace daw

@@ -9,7 +9,8 @@ add_library(daw_app STATIC
     Language.cpp
     MainWindow.cpp
     RoutingMatrix.cpp
-    Theme.cpp)
+    Theme.cpp
+    Typefaces.cpp)
 
 target_link_libraries(daw_app PUBLIC daw_engine daw_juce PRIVATE daw_warnings)
 
@@ -32,3 +33,4 @@ target_compile_definitions(daw PRIVATE
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:daw,JUCE_VERSION>")
 target_link_libraries(daw PRIVATE daw_app daw_platform daw_warnings)
 juce_add_bundle_resources_directory(daw "${PROJECT_SOURCE_DIR}/config")
+juce_add_bundle_resources_directory(daw "${PROJECT_SOURCE_DIR}/resources/fonts")
