@@ -299,7 +299,7 @@ float panLevel(float pan, int side) {
 // and the tap after it on outputs 1 and 2.
 class StripScene {
 public:
-    static constexpr int numSamples = 12000; // 0.25 s at 48 kHz
+    static constexpr int numSamples = 96000; // 2 s at 48 kHz, long enough to listen to each change
     static constexpr int rampLength = 480;   // 10 ms
 
     explicit StripScene(GraphRenderer& renderer)
