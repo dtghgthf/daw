@@ -11,7 +11,7 @@
 
 namespace daw {
 
-// The window of the development build: the device settings next to the routing matrix.
+// The window of the development build: the routing matrix.
 class MainWindow final : public juce::DocumentWindow {
 public:
     // The window keeps a reference to theme.

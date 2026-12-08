@@ -3,9 +3,6 @@
 #include "app/MainWindow.h"
 
 #include "app/RoutingMatrix.h"
-#include "engine/EngineLimits.h"
-
-#include <juce_audio_utils/juce_audio_utils.h>
 
 #include <memory>
 
@@ -13,8 +10,7 @@ namespace daw {
 
 namespace {
 
-// Layout of the development build, in pixels.
-constexpr int deviceSettingsWidth = 420;
+// The first size of the window, in pixels.
 constexpr int initialWidth = 1100;
 constexpr int initialHeight = 700;
 
@@ -22,11 +18,7 @@ class MainComponent final : public juce::Component {
 public:
     MainComponent(AudioEngine& engine, const Language& language, const Theme& theme,
                   const FaderBehaviour& fader)
-        // Mono channels, no MIDI, all settings visible.
-        : deviceSettings(engine.devices(), 0, channelLimit, 0, channelLimit, false, false, false,
-                         false),
-          matrix(engine, language, theme, fader) {
-        addAndMakeVisible(deviceSettings);
+        : matrix(engine, language, theme, fader) {
         matrixView.setViewedComponent(&matrix, false);
         addAndMakeVisible(matrixView);
         setSize(initialWidth, initialHeight);
@@ -37,14 +29,9 @@ public:
         sendLookAndFeelChange();
     }
 
-    void resized() override {
-        juce::Rectangle<int> bounds = getLocalBounds();
-        deviceSettings.setBounds(bounds.removeFromLeft(deviceSettingsWidth));
-        matrixView.setBounds(bounds);
-    }
+    void resized() override { matrixView.setBounds(getLocalBounds()); }
 
 private:
-    juce::AudioDeviceSelectorComponent deviceSettings;
     RoutingMatrix matrix;
     juce::Viewport matrixView;
     juce::TooltipWindow tooltips{this};

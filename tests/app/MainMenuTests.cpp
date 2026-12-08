@@ -44,7 +44,7 @@ TEST_CASE("The theme menu lists the shipped themes by name", "[app][menu]") {
             ConfigProblem::none);
     const juce::File folder = shippedConfig().getChildFile("themes");
     juce::File chosen;
-    MainMenu menu(language, folder, [&chosen](const juce::File& file) { chosen = file; });
+    MainMenu menu(language, folder, [&chosen](const juce::File& file) { chosen = file; }, [] {});
     menu.setCurrentTheme(folder.getChildFile("neutral-dark.json"));
 
     CHECK(menu.getMenuBarNames() == juce::StringArray{"View"});
@@ -63,11 +63,32 @@ TEST_CASE("Every shipped theme has a name in the language file", "[app][menu]") 
     Language language;
     REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
             ConfigProblem::none);
-    MainMenu menu(language, shippedConfig().getChildFile("themes"),
-                  []([[maybe_unused]] const juce::File& file) {});
+    MainMenu menu(
+        language, shippedConfig().getChildFile("themes"),
+        []([[maybe_unused]] const juce::File& file) {}, [] {});
 
     for (const ThemeItem& item : themeItems(menu))
         CHECK(!item.name.startsWith("theme."));
+}
+
+TEST_CASE("The application menu opens the settings", "[app][menu]") {
+    Language language;
+    REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
+            ConfigProblem::none);
+    int requests = 0;
+    MainMenu menu(
+        language, shippedConfig().getChildFile("themes"),
+        []([[maybe_unused]] const juce::File& file) {}, [&requests] { ++requests; });
+
+    const juce::PopupMenu applicationMenu = menu.applicationMenu();
+    juce::PopupMenu::MenuItemIterator items(applicationMenu);
+    REQUIRE(items.next());
+    const juce::PopupMenu::Item& settings = items.getItem();
+    CHECK(settings.text == "Settings" + juce::String::charToString(0x2026));
+    CHECK(!items.next());
+
+    menu.menuItemSelected(settings.itemID, -1);
+    CHECK(requests == 1);
 }
 
 } // namespace daw::test

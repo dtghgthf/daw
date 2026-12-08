@@ -8,6 +8,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include <array>
+#include <atomic>
 #include <vector>
 
 namespace daw {
@@ -21,10 +22,9 @@ class DeviceCallback final : public juce::AudioIODeviceCallback {
 public:
     explicit DeviceCallback(GraphRenderer& graphRenderer);
 
-    // Call only while the device doesn't call back, as JUCE does with audioDeviceAboutToStart().
-    // AudioDeviceManager calls it under the lock it also holds around every audio callback, or
-    // before it adds the callback under that lock, so the audio thread sees the new channels.
-    // Channels at or above channelLimit are left out.
+    // Call only while the device doesn't call back, as JUCE's devices do with
+    // audioDeviceAboutToStart(), before they start calling back. Channels at or above channelLimit
+    // are left out.
     void setChannels(int numInputs, const juce::BigInteger& activeInputs, int numOutputs,
                      const juce::BigInteger& activeOutputs);
 
@@ -33,8 +33,13 @@ public:
         int numOutputChannels, int numSamples,
         const juce::AudioIODeviceCallbackContext& context) noexcept [[clang::nonblocking]] override;
 
+    // Takes the device's channels. The device calls it whenever it starts, also when it restarts
+    // after the system changed its sample rate or block size.
     void audioDeviceAboutToStart(juce::AudioIODevice* device) override;
     void audioDeviceStopped() override;
+
+    // Whether the device started since the last call.
+    [[nodiscard]] bool takeStart();
 
 private:
     GraphRenderer* renderer;
@@ -46,6 +51,7 @@ private:
     // Filled in every block, one pointer per physical channel.
     std::array<const float*, channelLimit> inputs{};
     std::array<float*, channelLimit> outputs{};
+    std::atomic<bool> started{false};
 };
 
 } // namespace daw

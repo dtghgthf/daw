@@ -68,8 +68,11 @@ void DeviceCallback::audioDeviceIOCallbackWithContext(
 void DeviceCallback::audioDeviceAboutToStart(juce::AudioIODevice* device) {
     setChannels(device->getInputChannelNames().size(), device->getActiveInputChannels(),
                 device->getOutputChannelNames().size(), device->getActiveOutputChannels());
+    started = true;
 }
 
 void DeviceCallback::audioDeviceStopped() {}
+
+bool DeviceCallback::takeStart() { return started.exchange(false); }
 
 } // namespace daw

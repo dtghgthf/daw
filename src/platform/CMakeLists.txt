@@ -2,7 +2,8 @@
 
 # Platform-neutral headers in this folder, one implementation per operating system below it.
 if(APPLE)
-    add_library(daw_platform STATIC macos/MenuBar.cpp macos/ShippedFiles.cpp)
+    add_library(daw_platform STATIC macos/AudioDeviceTypes.cpp macos/MenuBar.cpp
+        macos/ShippedFiles.cpp)
 else()
     message(FATAL_ERROR "The platform layer exists only for macOS so far.")
 endif()

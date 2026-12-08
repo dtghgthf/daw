@@ -2,49 +2,46 @@
 
 #include "app/AudioEngine.h"
 
-#include "engine/EngineLimits.h"
-
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace daw {
 
 namespace {
 
-// How often connections that have faded out are removed, and plans the audio thread no longer uses
-// are deleted, and removed nodes with them. Both are cheap; the interval decides how long a
-// disconnected connection stays in the plan after its fade and how long that memory stays in use.
-constexpr int collectionIntervalMs = 100;
-
-juce::StringArray limited(juce::StringArray names) {
-    names.removeRange(channelLimit, names.size() - channelLimit);
-    return names;
-}
+// How often the graph follows a restart of the device, connections that have faded out are
+// removed, and plans the audio thread no longer uses are deleted, and removed nodes with them. All
+// are cheap; the interval decides how long a disconnected connection stays in the plan after its
+// fade and how long that memory stays in use.
+constexpr int timerIntervalMs = 100;
 
 } // namespace
 
-AudioEngine::AudioEngine(const EngineConfig& config)
+AudioEngine::AudioEngine(const EngineConfig& config,
+                         std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes)
     : graph({.hardwareInputs = 0, .hardwareOutputs = 0, .maxBlockSize = 1, .rampLength = 0},
             renderer),
-      callback(renderer), rampMilliseconds(config.rampMilliseconds) {
-    deviceManager.addChangeListener(this);
-    deviceManager.addAudioCallback(&callback);
-    collection.startTimer(collectionIntervalMs);
+      callback(renderer), device(std::move(deviceTypes), callback),
+      rampMilliseconds(config.rampMilliseconds) {
+    timer.startTimer(timerIntervalMs);
 }
 
 AudioEngine::~AudioEngine() {
-    collection.stopTimer();
-    deviceManager.removeChangeListener(this);
-    // Returns only when the audio thread has left the callback for good.
-    deviceManager.removeAudioCallback(&callback);
-    deviceManager.closeAudioDevice();
+    timer.stopTimer();
+    device.close();
 }
 
-juce::String AudioEngine::openDefaultDevice() {
-    return deviceManager.initialise(channelLimit, channelLimit, nullptr, true);
+DeviceStatus AudioEngine::openDefaultDevice() { return open(device.defaultChoice()); }
+
+DeviceStatus AudioEngine::open(const DeviceChoice& choice) {
+    const DeviceStatus status = device.open(choice);
+    followDevice();
+    changes.sendChangeMessage();
+    return status;
 }
 
-juce::AudioDeviceManager& AudioEngine::devices() { return deviceManager; }
+AudioDevice& AudioEngine::devices() { return device; }
 
 juce::ChangeBroadcaster& AudioEngine::deviceChanges() { return changes; }
 
@@ -85,25 +82,26 @@ std::optional<ConnectionId> AudioEngine::connectionId(int input, int output) con
 }
 
 juce::StringArray AudioEngine::inputNames() {
-    juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
-    return device != nullptr ? limited(device->getInputChannelNames()) : juce::StringArray();
+    return device.status() == DeviceStatus::open ? device.inputChannelNames() : juce::StringArray();
 }
 
 juce::StringArray AudioEngine::outputNames() {
-    juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
-    return device != nullptr ? limited(device->getOutputChannelNames()) : juce::StringArray();
+    return device.status() == DeviceStatus::open ? device.outputChannelNames()
+                                                 : juce::StringArray();
 }
 
-void AudioEngine::changeListenerCallback([[maybe_unused]] juce::ChangeBroadcaster* source) {
+void AudioEngine::followDevice() {
+    if (!callback.takeStart())
+        return;
+
     // Until the new plan arrives, the renderer plays the old one, which copes with other channel
     // counts and block sizes.
-    juce::AudioIODevice* const device = deviceManager.getCurrentAudioDevice();
-    const double sampleRate = device != nullptr ? device->getCurrentSampleRate() : 0.0;
-    graph.changeSettings(
-        {.hardwareInputs = inputNames().size(),
-         .hardwareOutputs = outputNames().size(),
-         .maxBlockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 1,
-         .rampLength = static_cast<int>(std::lround(rampMilliseconds * sampleRate / 1000.0))});
+    const DeviceChoice current = device.choice();
+    graph.changeSettings({.hardwareInputs = inputNames().size(),
+                          .hardwareOutputs = outputNames().size(),
+                          .maxBlockSize = current.blockSize,
+                          .rampLength = static_cast<int>(
+                              std::lround(rampMilliseconds * current.sampleRate / 1000.0))});
 
     // Routing edits are committed at once, so only the settings are pending and can't form a
     // cycle.

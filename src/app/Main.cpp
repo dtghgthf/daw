@@ -7,9 +7,11 @@
 #include "app/Language.h"
 #include "app/MainMenu.h"
 #include "app/MainWindow.h"
+#include "app/SettingsWindow.h"
 #include "app/Theme.h"
 #include "app/ThemeLook.h"
 #include "app/Typefaces.h"
+#include "platform/AudioDeviceTypes.h"
 #include "platform/MenuBar.h"
 #include "platform/ShippedFiles.h"
 
@@ -48,8 +50,9 @@ public:
         // Until a theme file is loaded, JUCE's own look applies. The default theme also fills a
         // theme file in version 1 and stands in for a typeface that isn't available.
         const juce::File themeFolder = config.getChildFile("themes");
-        menu = std::make_unique<MainMenu>(language, themeFolder,
-                                          [this](const juce::File& file) { chooseTheme(file); });
+        menu = std::make_unique<MainMenu>(
+            language, themeFolder, [this](const juce::File& file) { chooseTheme(file); },
+            [this] { showSettings(); });
         std::vector<ThemeFailure> themeFailures;
         const juce::File startTheme = loadStartTheme(themeFolder.getChildFile("neutral-dark.json"),
                                                      defaultTheme, themeFailures);
@@ -60,7 +63,7 @@ public:
             applyTheme();
             menu->setCurrentTheme(startTheme);
         }
-        setMenuBar(menu.get());
+        setMenuBar(menu.get(), menu->applicationMenu());
 
         // Until an engine config file is loaded, levels switch without a ramp.
         EngineConfig engineConfig;
@@ -76,9 +79,10 @@ public:
             problems.add(describeConfigError(language, controlsFile, error));
         }
 
-        engine = std::make_unique<AudioEngine>(engineConfig);
-        if (const juce::String error = engine->openDefaultDevice(); error.isNotEmpty())
-            problems.add(language.text("device.openFailed").replace("{detail}", error));
+        engine = std::make_unique<AudioEngine>(engineConfig, createAudioDeviceTypes());
+        if (engine->openDefaultDevice() == DeviceStatus::failed)
+            problems.add(
+                language.text("device.openFailed").replace("{detail}", engine->devices().error()));
 
         window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme,
                                               controls.fader);
@@ -87,7 +91,8 @@ public:
     }
 
     void shutdown() override {
-        setMenuBar(nullptr);
+        setMenuBar(nullptr, {});
+        settingsWindow = nullptr;
         window = nullptr;
         engine = nullptr;
         juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
@@ -116,6 +121,13 @@ private:
         showProblems(problems);
     }
 
+    void showSettings() {
+        if (settingsWindow == nullptr)
+            settingsWindow = std::make_unique<SettingsWindow>(*engine, language, theme);
+        settingsWindow->setVisible(true);
+        settingsWindow->toFront(true);
+    }
+
     void applyTheme() {
         if (look == nullptr) {
             look = std::make_unique<ThemeLook>(theme);
@@ -125,6 +137,8 @@ private:
         }
         if (window != nullptr)
             window->themeChanged();
+        if (settingsWindow != nullptr)
+            settingsWindow->themeChanged();
     }
 
     void showProblems(const juce::StringArray& problems) {
@@ -148,6 +162,7 @@ private:
     std::unique_ptr<MainMenu> menu;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<MainWindow> window;
+    std::unique_ptr<SettingsWindow> settingsWindow;
 };
 
 } // namespace

@@ -2,16 +2,19 @@
 
 # The application code without main(), as a library so that the tests can reach it.
 add_library(daw_app STATIC
+    AudioDevice.cpp
     AudioEngine.cpp
     ConfigFile.cpp
     ControlsConfig.cpp
     DeviceCallback.cpp
+    DeviceSettings.cpp
     EngineConfig.cpp
     Fader.cpp
     Language.cpp
     MainMenu.cpp
     MainWindow.cpp
     RoutingMatrix.cpp
+    SettingsWindow.cpp
     Theme.cpp
     ThemeLook.cpp
     Typefaces.cpp)

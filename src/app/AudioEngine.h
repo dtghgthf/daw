@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "app/AudioDevice.h"
 #include "app/DeviceCallback.h"
 #include "app/EngineConfig.h"
 #include "engine/Graph.h"
@@ -10,30 +11,35 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_events/juce_events.h>
 
+#include <memory>
 #include <optional>
+#include <vector>
 
 namespace daw {
 
 // Owns the audio device and the graph it plays. All methods run on the message thread, which is
 // the control thread of the graph.
-class AudioEngine final : private juce::ChangeListener {
+class AudioEngine final {
 public:
-    explicit AudioEngine(const EngineConfig& config);
-    // Stops the device callback before the graph and the renderer are deleted.
-    ~AudioEngine() override;
+    AudioEngine(const EngineConfig& config,
+                std::vector<std::unique_ptr<juce::AudioIODeviceType>> deviceTypes);
+    // Stops the device before the graph and the renderer are deleted.
+    ~AudioEngine();
 
     AudioEngine(const AudioEngine&) = delete;
     AudioEngine& operator=(const AudioEngine&) = delete;
     AudioEngine(AudioEngine&&) = delete;
     AudioEngine& operator=(AudioEngine&&) = delete;
 
-    // Opens the system's default device with all its channels. Returns JUCE's error message, or
-    // an empty string on success.
-    [[nodiscard]] juce::String openDefaultDevice();
+    // Opens the system's default devices with all their channels.
+    DeviceStatus openDefaultDevice();
+    // Opens the chosen device; the graph follows its channels and block size.
+    DeviceStatus open(const DeviceChoice& choice);
 
-    [[nodiscard]] juce::AudioDeviceManager& devices();
+    [[nodiscard]] AudioDevice& devices();
 
-    // Sends a change message after the graph has followed a change of device.
+    // Sends a change message after a device was opened or failed to open, and after the graph has
+    // followed a restart of the device.
     [[nodiscard]] juce::ChangeBroadcaster& deviceChanges();
 
     // Whether hardware input `input` feeds hardware output `output`.
@@ -47,13 +53,16 @@ public:
     // Sets the level of a connection in decibels; it takes effect at once.
     [[nodiscard]] GraphResult setLevelDecibels(int input, int output, double decibels);
 
-    // One name per channel of the hardware nodes: every physical channel of the current device, up
-    // to channelLimit. Not const because JUCE's device doesn't mark its getters const.
+    // One name per channel of the hardware nodes: every physical channel of the open device, up to
+    // channelLimit. Empty while no device is open. Not const because JUCE's device doesn't mark
+    // its getters const.
     [[nodiscard]] juce::StringArray inputNames();
     [[nodiscard]] juce::StringArray outputNames();
 
 private:
-    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+    // If the device started since the last call, the graph takes its channel counts, block size
+    // and sample rate.
+    void followDevice();
     [[nodiscard]] std::optional<ConnectionId> connectionId(int input, int output) const;
 
     // Declared in this order so that they are deleted in the opposite one: the device first, the
@@ -61,10 +70,11 @@ private:
     GraphRenderer renderer;
     Graph graph;
     DeviceCallback callback;
-    juce::AudioDeviceManager deviceManager;
+    AudioDevice device;
     juce::ChangeBroadcaster changes;
     double rampMilliseconds;
-    juce::TimedCallback collection{[this] {
+    juce::TimedCallback timer{[this] {
+        followDevice();
         graph.removeSilentConnections();
         renderer.collectRetiredPlans();
     }};
