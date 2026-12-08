@@ -76,8 +76,9 @@ Each point says when it has to be solved at the latest, where that is known.
 - The routing matrix sets a connection's level with a fader of its own, linear from −60 to +10 dB,
   and calls level 0 "silent", while the design has no level control in the matrix, a fader taper
   ending at +6 dB and "−∞" for level 0. With the step that builds the design.
-- `MainWindow` keeps the width of the device settings and the first window size in code. They
-  aren't part of a theme, and nothing decides yet where they belong. With the config system.
+- `MainWindow` keeps the width of the device settings and the first window size in code, and
+  `RoutingMatrix` the height of its level fader. They aren't part of a theme, and nothing decides
+  yet where they belong. With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, and the user can't select others yet.
   With the config system, which also decides where user files live.

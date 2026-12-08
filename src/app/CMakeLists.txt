@@ -7,6 +7,7 @@ add_library(daw_app STATIC
     ControlsConfig.cpp
     DeviceCallback.cpp
     EngineConfig.cpp
+    Fader.cpp
     Language.cpp
     MainWindow.cpp
     RoutingMatrix.cpp

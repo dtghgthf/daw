@@ -69,7 +69,8 @@ public:
         if (const juce::String error = engine->openDefaultDevice(); error.isNotEmpty())
             problems.add(language.text("device.openFailed").replace("{detail}", error));
 
-        window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme);
+        window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme,
+                                              controls.fader);
 
         if (!problems.isEmpty()) {
             juce::NativeMessageBox::showForOptionsAsync(

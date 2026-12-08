@@ -16,9 +16,8 @@
         "routing.outputs": "Outputs",
         "routing.connection": "{input} to {output}",
         "routing.connectedLevel": "{input} to {output} at {level}. Right-click to change the level.",
-        "routing.connectedSilent": "{input} to {output}, silent. Right-click to change the level.",
         "routing.decibels": "{level}\u00A0dB",
-        "routing.silent": "silent",
+        "routing.silent": "\u2212\u221E",
         "routing.noChannels": "There are no inputs and outputs to connect. Choose an audio device that has both in the device settings."
     },
     "juce": {

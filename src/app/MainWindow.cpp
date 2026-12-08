@@ -20,11 +20,12 @@ constexpr int initialHeight = 700;
 
 class MainComponent final : public juce::Component {
 public:
-    MainComponent(AudioEngine& engine, const Language& language, const Theme& theme)
+    MainComponent(AudioEngine& engine, const Language& language, const Theme& theme,
+                  const FaderBehaviour& fader)
         // Mono channels, no MIDI, all settings visible.
         : deviceSettings(engine.devices(), 0, channelLimit, 0, channelLimit, false, false, false,
                          false),
-          matrix(engine, language, theme) {
+          matrix(engine, language, theme, fader) {
         addAndMakeVisible(deviceSettings);
         matrixView.setViewedComponent(&matrix, false);
         addAndMakeVisible(matrixView);
@@ -47,14 +48,15 @@ private:
 } // namespace
 
 MainWindow::MainWindow(const juce::String& title, AudioEngine& engine, const Language& language,
-                       const Theme& theme)
+                       const Theme& theme, const FaderBehaviour& fader)
     : juce::DocumentWindow(title,
                            juce::LookAndFeel::getDefaultLookAndFeel().findColour(
                                juce::ResizableWindow::backgroundColourId),
                            juce::DocumentWindow::allButtons) {
     setUsingNativeTitleBar(true);
     // setContentOwned takes ownership.
-    setContentOwned(std::make_unique<MainComponent>(engine, language, theme).release(), true);
+    setContentOwned(std::make_unique<MainComponent>(engine, language, theme, fader).release(),
+                    true);
     setResizable(true, true);
     centreWithSize(getWidth(), getHeight());
     setVisible(true);

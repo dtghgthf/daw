@@ -3,6 +3,7 @@
 #pragma once
 
 #include "app/AudioEngine.h"
+#include "app/ControlsConfig.h"
 #include "app/Language.h"
 #include "app/Theme.h"
 
@@ -14,7 +15,7 @@ namespace daw {
 class MainWindow final : public juce::DocumentWindow {
 public:
     MainWindow(const juce::String& title, AudioEngine& engine, const Language& language,
-               const Theme& theme);
+               const Theme& theme, const FaderBehaviour& fader);
 
     void closeButtonPressed() override;
 };

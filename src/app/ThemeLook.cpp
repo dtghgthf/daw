@@ -213,7 +213,10 @@ void ThemeLook::positionComboBoxText(juce::ComboBox& box, juce::Label& label) {
     label.setFont(getComboBoxFont(box));
 }
 
-juce::Font ThemeLook::getLabelFont([[maybe_unused]] juce::Label& label) {
+juce::Font ThemeLook::getLabelFont(juce::Label& label) {
+    // The text box of a slider shows its value.
+    if (dynamic_cast<juce::Slider*>(label.getParentComponent()) != nullptr)
+        return valueFont(current.type.smallSize);
     return textFont(current.type.bodySize, current.type.textWeight);
 }
 

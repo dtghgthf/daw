@@ -2,10 +2,12 @@
 
 #include "app/RoutingMatrix.h"
 
-#include "engine/EngineLimits.h"
+#include "app/Fader.h"
+#include "app/ThemeLook.h"
 #include "engine/Graph.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -14,84 +16,133 @@ namespace daw {
 
 namespace {
 
-// Layout of the development build, in pixels. The step that builds the design moves them into
-// the theme.
-constexpr int cellSize = 24;
-constexpr int rowHeaderWidth = 200;
-constexpr int headerHeight = 24;
-constexpr int textInset = 4;
-constexpr float dotDiameter = 8.0f;
-constexpr int faderWidth = 60;
-constexpr int faderHeight = 220;
-
-// The level fader's lowest position in decibels, which is silence, and its step. Its highest
-// position is the engine's connectionLevelLimit.
-constexpr double faderMinimum = -60.0;
-constexpr double faderStep = 0.1;
-
 constexpr juce::juce_wchar minusSign = 0x2212;
-
-double faderToDecibels(double value) {
-    return value <= faderMinimum ? -std::numeric_limits<double>::infinity() : value;
-}
+// The level fader in the call-out has no size in the theme yet (roadmap.md).
+constexpr int levelFaderHeight = 220;
 
 } // namespace
 
-RoutingMatrix::RoutingMatrix(AudioEngine& audioEngine, const Language& texts, const Theme& colours)
-    : engine(&audioEngine), language(&texts), theme(&colours) {
+RoutingMatrix::RoutingMatrix(AudioEngine& audioEngine, const Language& texts, const Theme& look,
+                             const FaderBehaviour& fader)
+    : engine(&audioEngine), language(&texts), theme(&look), faderBehaviour(&fader) {
     engine->deviceChanges().addChangeListener(this);
-    updateChannels();
+    updateLayout();
 }
 
 RoutingMatrix::~RoutingMatrix() { engine->deviceChanges().removeChangeListener(this); }
 
+void RoutingMatrix::updateLayout() {
+    inputNames = engine->inputNames();
+    outputNames = engine->outputNames();
+    const ThemeControls& controls = theme->controls;
+    // The width leaves room for the text shown when there is nothing to connect.
+    setSize(controls.matrixRowHeaderWidth +
+                std::max(outputNames.size() * cellSize(), controls.matrixRowHeaderWidth),
+            rowsTop() + (inputNames.size() * cellSize()));
+    repaint();
+}
+
+int RoutingMatrix::cellSize() const { return std::max(theme->controls.matrixCell, 1); }
+
+int RoutingMatrix::rowsTop() const {
+    // Below the column headers, the row of the destination group and the row of the source group.
+    return theme->controls.matrixColumnHeaderHeight + (2 * theme->grid.textControlHeight);
+}
+
+juce::Font RoutingMatrix::font(float size, int weight) const {
+    if (const auto* look = dynamic_cast<const ThemeLook*>(&getLookAndFeel()))
+        return look->textFont(size, weight);
+    return {juce::FontOptions()};
+}
+
+void RoutingMatrix::drawGroupLabel(juce::Graphics& g, const juce::String& text,
+                                   juce::Rectangle<int> area) const {
+    const ThemeType& type = theme->type;
+    g.setColour(theme->colours.secondaryText);
+    g.setFont(font(type.labelSize, type.labelWeight).withExtraKerningFactor(type.labelSpacing));
+    g.drawText(text.toUpperCase(), area.withTrimmedLeft(theme->grid.spacing.at(1)),
+               juce::Justification::centredLeft, true);
+    g.setColour(theme->colours.line);
+    g.fillRect(area.removeFromBottom(static_cast<int>(theme->grid.lineWidth)));
+}
+
 void RoutingMatrix::paint(juce::Graphics& g) {
-    const juce::Colour text = findColour(juce::Label::textColourId);
-    g.setColour(text);
+    const ThemeColours& colours = theme->colours;
+    const ThemeControls& controls = theme->controls;
+    const std::array<int, 6>& spacing = theme->grid.spacing;
+    const int cell = cellSize();
+    const int line = static_cast<int>(theme->grid.lineWidth);
+    const int headerWidth = controls.matrixRowHeaderWidth;
+    const int columnsRight = headerWidth + (outputNames.size() * cell);
+    const juce::Font nameFont = font(theme->type.smallSize, theme->type.textWeight);
 
     if (inputNames.isEmpty() || outputNames.isEmpty()) {
-        g.drawFittedText(language->text("routing.noChannels"), getLocalBounds().reduced(textInset),
-                         juce::Justification::topLeft, 3);
+        g.setColour(colours.text);
+        g.setFont(font(theme->type.bodySize, theme->type.textWeight));
+        g.drawFittedText(language->text("routing.noChannels"),
+                         getLocalBounds().reduced(spacing.at(1)), juce::Justification::topLeft, 3);
         return;
     }
 
-    g.drawText(language->text("routing.outputs"),
-               juce::Rectangle<int>(rowHeaderWidth, 0, getWidth() - rowHeaderWidth, headerHeight),
-               juce::Justification::centredLeft);
-    g.drawText(language->text("routing.inputs"),
-               juce::Rectangle<int>(0, headerHeight, rowHeaderWidth, headerHeight)
-                   .withTrimmedLeft(textInset),
-               juce::Justification::centredLeft);
-
-    for (int output = 0; output < outputNames.size(); ++output) {
-        g.drawText(juce::String(output + 1),
-                   cellBounds({.input = 0, .output = output}).translated(0, -headerHeight),
-                   juce::Justification::centred);
+    // The row and the column under the pointer, the column without the rows of the groups.
+    const int headerHeight = controls.matrixColumnHeaderHeight;
+    if (hovered.input >= 0) {
+        const juce::Rectangle<int> hoveredCell = cellBounds(hovered);
+        g.setColour(colours.hover);
+        g.fillRect(0, hoveredCell.getY(), columnsRight, cell);
+        g.fillRect(hoveredCell.getX(), 0, cell, headerHeight);
+        g.fillRect(hoveredCell.getX(), rowsTop(), cell, getHeight() - rowsTop());
     }
 
-    for (int input = 0; input < inputNames.size(); ++input) {
-        g.setColour(text);
-        g.drawText(inputNames[input],
-                   juce::Rectangle<int>(0, cellBounds({.input = input, .output = 0}).getY(),
-                                        rowHeaderWidth, cellSize)
-                       .withTrimmedLeft(textInset)
-                       .withTrimmedRight(textInset),
+    // Column headers: output names reading upwards, from the bottom of the header.
+    g.setFont(nameFont);
+    for (int output = 0; output < outputNames.size(); ++output) {
+        const int left = headerWidth + (output * cell);
+        g.setColour(colours.lineFaint);
+        g.fillRect(left, 0, line, headerHeight);
+        const juce::Graphics::ScopedSaveState state(g);
+        g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi)
+                           .translated(static_cast<float>(left), static_cast<float>(headerHeight)));
+        g.setColour(colours.text);
+        g.drawText(outputNames[output],
+                   juce::Rectangle<int>(spacing.at(1), 0, headerHeight - (2 * spacing.at(1)), cell),
                    juce::Justification::centredLeft, true);
+    }
+
+    const int groupHeight = theme->grid.textControlHeight;
+    // Group labels and row lines reach beyond the last column, where the matrix keeps room.
+    drawGroupLabel(g, language->text("routing.outputs"),
+                   {headerWidth, headerHeight, getWidth() - headerWidth, groupHeight});
+    drawGroupLabel(g, language->text("routing.inputs"),
+                   {0, headerHeight + groupHeight, getWidth(), groupHeight});
+
+    const auto mark = static_cast<float>(controls.matrixMark);
+    for (int input = 0; input < inputNames.size(); ++input) {
+        const int top = cellBounds({.input = input, .output = 0}).getY();
+        g.setColour(colours.text);
+        g.setFont(nameFont);
+        g.drawText(inputNames[input],
+                   juce::Rectangle<int>(0, top, headerWidth, cell).reduced(spacing.at(1), 0),
+                   juce::Justification::centredLeft, true);
+        g.setColour(colours.lineFaint);
+        g.fillRect(0, top + cell - line, getWidth(), line);
 
         for (int output = 0; output < outputNames.size(); ++output) {
-            const juce::Rectangle<float> cell =
-                cellBounds({.input = input, .output = output}).reduced(1).toFloat();
+            const juce::Rectangle<int> bounds = cellBounds({.input = input, .output = output});
+            g.setColour(colours.lineFaint);
+            g.fillRect(bounds.withWidth(line));
             if (engine->isConnected(input, output)) {
-                g.setColour(theme->colours.selectionSurface);
-                g.fillRect(cell);
-                g.setColour(theme->colours.selectionText);
-                g.fillEllipse(
-                    juce::Rectangle<float>(dotDiameter, dotDiameter).withCentre(cell.getCentre()));
-            } else {
-                g.setColour(findColour(juce::ComboBox::outlineColourId));
-                g.drawRect(cell);
+                g.setColour(colours.text);
+                g.fillRect(
+                    juce::Rectangle<float>(mark, mark).withCentre(bounds.toFloat().getCentre()));
             }
         }
+    }
+
+    if (hovered.input >= 0) {
+        const float outline = controls.hoverOutline;
+        g.setColour(colours.lineStrong);
+        g.drawRect(cellBounds(hovered).toFloat().reduced(outline / 2.0f), outline);
     }
 }
 
@@ -112,52 +163,65 @@ void RoutingMatrix::mouseDown(const juce::MouseEvent& event) {
     }
 }
 
+void RoutingMatrix::mouseMove(const juce::MouseEvent& event) {
+    const Cell cell = cellAt(event.getPosition());
+    if (cell.input != hovered.input || cell.output != hovered.output) {
+        hovered = cell;
+        repaint();
+    }
+}
+
+void RoutingMatrix::mouseExit([[maybe_unused]] const juce::MouseEvent& event) {
+    hovered = {};
+    repaint();
+}
+
 juce::String RoutingMatrix::getTooltip() {
     const Cell cell = cellAt(getMouseXYRelative());
     if (cell.input < 0)
         return {};
 
     const std::optional<double> level = engine->levelDecibels(cell.input, cell.output);
-    const char* id = "routing.connection";
-    if (level)
-        id = std::isinf(*level) ? "routing.connectedSilent" : "routing.connectedLevel";
-    return language->text(id)
+    return language->text(level ? "routing.connectedLevel" : "routing.connection")
         .replace("{input}", inputNames[cell.input])
         .replace("{output}", outputNames[cell.output])
         .replace("{level}", level ? levelText(*level) : juce::String());
 }
 
 void RoutingMatrix::showLevelFader(Cell cell) {
-    const double faderMaximum =
-        juce::Decibels::gainToDecibels(static_cast<double>(connectionLevelLimit));
-    auto fader =
-        std::make_unique<juce::Slider>(juce::Slider::LinearVertical, juce::Slider::TextBoxBelow);
-    fader->setRange(faderMinimum, faderMaximum, faderStep);
-    fader->setDoubleClickReturnValue(true, 0.0);
+    auto fader = std::make_unique<Fader>(*faderBehaviour);
 
     // JUCE's modal manager owns the call-out and may delete it after the matrix, so the fader's
-    // functions check that the matrix still exists.
+    // functions check that the matrix still exists. They copy the behaviour for the same reason.
     const juce::Component::SafePointer<RoutingMatrix> matrix(this);
-    fader->textFromValueFunction = [matrix](double value) {
-        return matrix != nullptr ? matrix->levelText(faderToDecibels(value)) : juce::String();
+    const FaderBehaviour behaviour = *faderBehaviour;
+    fader->textFromValueFunction = [matrix, behaviour](double position) {
+        return matrix != nullptr ? matrix->levelText(faderDecibels(behaviour, position))
+                                 : juce::String();
     };
-    // Text without a number, such as the text for silence, means silence rather than 0 dB.
-    fader->valueFromTextFunction = [](const juce::String& text) {
+    // Text without a number, such as −∞, means silence rather than 0 dB.
+    fader->valueFromTextFunction = [behaviour](const juce::String& text) {
         const juce::String number = text.replaceCharacter(minusSign, '-').trim();
-        return number.containsAnyOf("0123456789") ? number.getDoubleValue() : faderMinimum;
+        return number.containsAnyOf("0123456789")
+                   ? faderPosition(behaviour, number.getDoubleValue())
+                   : 0.0;
     };
-    fader->setValue(std::max(engine->levelDecibels(cell.input, cell.output)
-                                 .value_or(-std::numeric_limits<double>::infinity()),
-                             faderMinimum),
-                    juce::dontSendNotification);
-    fader->onValueChange = [matrix, cell, faderPointer = fader.get()] {
+    fader->setValue(
+        faderPosition(behaviour, engine->levelDecibels(cell.input, cell.output)
+                                     .value_or(-std::numeric_limits<double>::infinity())),
+        juce::dontSendNotification);
+    // setValue leaves the text box alone if the value stays the same, as for a silent connection.
+    fader->updateText();
+    fader->onValueChange = [matrix, cell, behaviour, faderPointer = fader.get()] {
         if (matrix == nullptr)
             return;
         // The connection may have been removed while the fader is open.
         [[maybe_unused]] const GraphResult result = matrix->engine->setLevelDecibels(
-            cell.input, cell.output, faderToDecibels(faderPointer->getValue()));
+            cell.input, cell.output, faderDecibels(behaviour, faderPointer->getValue()));
     };
-    fader->setSize(faderWidth, faderHeight);
+    fader->setTextBoxStyle(juce::Slider::TextBoxBelow, false, theme->controls.channelStripWidth,
+                           theme->grid.textControlHeight);
+    fader->setSize(theme->controls.channelStripWidth, levelFaderHeight);
 
     juce::Component* const window = getTopLevelComponent();
     juce::CallOutBox::launchAsynchronously(std::move(fader),
@@ -174,27 +238,20 @@ juce::String RoutingMatrix::levelText(double decibels) const {
 }
 
 void RoutingMatrix::changeListenerCallback([[maybe_unused]] juce::ChangeBroadcaster* source) {
-    updateChannels();
+    updateLayout();
 }
 
-void RoutingMatrix::updateChannels() {
-    inputNames = engine->inputNames();
-    outputNames = engine->outputNames();
-    // The width leaves room for the text shown when there is nothing to connect.
-    setSize(std::max(rowHeaderWidth + (outputNames.size() * cellSize), 2 * rowHeaderWidth),
-            (2 * headerHeight) + (inputNames.size() * cellSize));
-    repaint();
-}
-
-juce::Rectangle<int> RoutingMatrix::cellBounds(Cell cell) {
-    return {rowHeaderWidth + (cell.output * cellSize), (2 * headerHeight) + (cell.input * cellSize),
-            cellSize, cellSize};
+juce::Rectangle<int> RoutingMatrix::cellBounds(Cell cell) const {
+    const int size = cellSize();
+    return {theme->controls.matrixRowHeaderWidth + (cell.output * size),
+            rowsTop() + (cell.input * size), size, size};
 }
 
 RoutingMatrix::Cell RoutingMatrix::cellAt(juce::Point<int> position) const {
-    const int column = (position.x - rowHeaderWidth) / cellSize;
-    const int row = (position.y - (2 * headerHeight)) / cellSize;
-    const bool inside = position.x >= rowHeaderWidth && position.y >= 2 * headerHeight &&
+    const int left = theme->controls.matrixRowHeaderWidth;
+    const int column = (position.x - left) / cellSize();
+    const int row = (position.y - rowsTop()) / cellSize();
+    const bool inside = position.x >= left && position.y >= rowsTop() &&
                         column < outputNames.size() && row < inputNames.size();
     return inside ? Cell{.input = row, .output = column} : Cell{};
 }
