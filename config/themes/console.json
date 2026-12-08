@@ -1,5 +1,5 @@
 {
-    "version": 2,
+    "version": 3,
     "colours": {
         "background": "#1A2FBF",
         "panel": "#1A2FBF",
@@ -83,6 +83,7 @@
         "channelStrip": {
             "width": 68,
             "masterWidth": 96,
+            "faderHeight": 150,
             "sendsRowHeight": 20,
             "sendRowHeight": 28
         },
@@ -100,7 +101,23 @@
             "mark": 8,
             "rowHeaderWidth": 180,
             "columnHeaderHeight": 120
+        },
+        "meter": {
+            "barWidth": 4,
+            "barGap": 1,
+            "segment": 2,
+            "segmentGap": 1,
+            "clipHeight": 4
+        },
+        "sidebar": {
+            "width": 168,
+            "rowHeight": 24,
+            "indent": 12
         }
+    },
+    "icons": {
+        "size": 16,
+        "stroke": 2
     },
     "motion": {
         "curves": {

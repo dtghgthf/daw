@@ -75,6 +75,22 @@ struct ThemeGrid {
     float lineWidth = 0.0f;
 };
 
+// A stereo meter: two bars side by side, stepped into segments, with a clipping indicator above.
+struct ThemeMeter {
+    int barWidth = 0;
+    int barGap = 0;
+    int segment = 0;
+    int segmentGap = 0;
+    int clipHeight = 0;
+};
+
+// The list of pages at the left of the settings window. Sub-pages are indented.
+struct ThemeSidebar {
+    int width = 0;
+    int rowHeight = 0;
+    int indent = 0;
+};
+
 // Sizes of single controls in pixels; the dial arc in degrees.
 struct ThemeControls {
     int faderWidth = 0;
@@ -87,6 +103,7 @@ struct ThemeControls {
     int trackStripe = 0;
     int channelStripWidth = 0;
     int masterStripWidth = 0;
+    int stripFaderHeight = 0;
     int sendsRowHeight = 0;
     int sendRowHeight = 0;
     float hoverOutline = 0.0f;
@@ -98,6 +115,15 @@ struct ThemeControls {
     int matrixMark = 0;
     int matrixRowHeaderWidth = 0;
     int matrixColumnHeaderHeight = 0;
+    ThemeMeter meter;
+    ThemeSidebar sidebar;
+};
+
+// Icons are square. Their stroke width is in units of Lucide's 24 px grid, so it scales with the
+// icon.
+struct ThemeIcons {
+    int size = 0;
+    float stroke = 0.0f;
 };
 
 // A transition curve as the four control values of a cubic Bézier curve, like CSS.
@@ -121,14 +147,16 @@ struct Theme {
     ThemeType type;
     ThemeGrid grid;
     ThemeControls controls;
+    ThemeIcons icons;
     ThemeMotion motion;
 };
 
-inline constexpr int newestThemeVersion = 2;
+inline constexpr int newestThemeVersion = 3;
 
 // On error the theme stays as it was. A file in version 1 sets only the background, the selection
-// surface and the selection text; every other value stays as it was, so the caller passes a copy
-// of the default theme.
+// surface and the selection text, and one in version 2 everything but the values new in version 3:
+// the strip fader height, the meter, the sidebar and the icons. Every other value stays as it was,
+// so the caller passes a copy of the default theme.
 [[nodiscard]] ConfigError loadTheme(const juce::File& file, Theme& theme);
 
 struct ThemeFailure {

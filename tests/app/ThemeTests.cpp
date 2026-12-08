@@ -112,6 +112,13 @@ TEST_CASE("A theme file sets every value", "[app][theme]") {
     CHECK(theme.controls.dialArc == 270.0f);
     CHECK(theme.controls.focusDistance == 2.0f);
     CHECK(theme.controls.matrixColumnHeaderHeight == 120);
+    CHECK(theme.controls.stripFaderHeight == 150);
+    CHECK(theme.controls.meter.barWidth == 4);
+    CHECK(theme.controls.meter.clipHeight == 4);
+    CHECK(theme.controls.sidebar.width == 168);
+    CHECK(theme.controls.sidebar.indent == 12);
+    CHECK(theme.icons.size == 16);
+    CHECK(theme.icons.stroke == 2.0f);
     REQUIRE(theme.motion.curves.contains("snap"));
     CHECK(theme.motion.curves.at("snap").x1 == Catch::Approx(0.2f));
     CHECK(theme.motion.curves.at("snap").y2 == 1.0f);
@@ -222,6 +229,14 @@ TEST_CASE("A theme file with an invalid value leaves the theme unchanged", "[app
         path = "motion.durations.short";
         setValue(content, path, -80);
     }
+    SECTION("Meter segment") {
+        path = "controls.meter.segment";
+        setValue(content, path, -2);
+    }
+    SECTION("Icon stroke wider than Lucide's grid") {
+        path = "icons.stroke";
+        setValue(content, path, 25);
+    }
 
     const ConfigError error = loadContent(theme, content);
 
@@ -301,9 +316,31 @@ TEST_CASE("A theme file in version 1 with an invalid colour leaves the theme unc
     CHECK(theme.colours.background == juce::Colours::green);
 }
 
+TEST_CASE("A theme file in version 2 keeps the values new in version 3", "[app][theme]") {
+    Theme theme;
+    theme.controls.stripFaderHeight = 7;
+    theme.controls.meter.segment = 7;
+    theme.controls.sidebar.width = 7;
+    theme.icons.size = 7;
+    const juce::var content = shippedContent("console");
+    content.getDynamicObject()->setProperty("version", 2);
+    content.getDynamicObject()->removeProperty("icons");
+    removeValue(content, "controls", "meter");
+    removeValue(content, "controls", "sidebar");
+
+    REQUIRE(loadContent(theme, content).problem == ConfigProblem::none);
+    CHECK(
+        theme.colours.background ==
+        juce::Colour::fromString("ff" + content["colours"]["background"].toString().substring(1)));
+    CHECK(theme.controls.stripFaderHeight == 7);
+    CHECK(theme.controls.meter.segment == 7);
+    CHECK(theme.controls.sidebar.width == 7);
+    CHECK(theme.icons.size == 7);
+}
+
 TEST_CASE("A theme file of a newer version is rejected", "[app][theme]") {
     Theme theme;
-    const ConfigError error = loadText(theme, R"({ "version": 3 })");
+    const ConfigError error = loadText(theme, R"({ "version": 4 })");
 
     CHECK(error.problem == ConfigProblem::newerVersion);
 }

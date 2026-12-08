@@ -201,6 +201,7 @@ ThemeControls readControls(ThemeReader& reader) {
         .trackStripe = reader.pixels("controls.trackHeader.stripe"),
         .channelStripWidth = reader.pixels("controls.channelStrip.width"),
         .masterStripWidth = reader.pixels("controls.channelStrip.masterWidth"),
+        .stripFaderHeight = 0,
         .sendsRowHeight = reader.pixels("controls.channelStrip.sendsRowHeight"),
         .sendRowHeight = reader.pixels("controls.channelStrip.sendRowHeight"),
         .hoverOutline = reader.size("controls.hoverOutline"),
@@ -211,11 +212,31 @@ ThemeControls readControls(ThemeReader& reader) {
         .matrixCell = reader.pixels("controls.routingMatrix.cell"),
         .matrixMark = reader.pixels("controls.routingMatrix.mark"),
         .matrixRowHeaderWidth = reader.pixels("controls.routingMatrix.rowHeaderWidth"),
-        .matrixColumnHeaderHeight = reader.pixels("controls.routingMatrix.columnHeaderHeight")};
+        .matrixColumnHeaderHeight = reader.pixels("controls.routingMatrix.columnHeaderHeight"),
+        .meter = {},
+        .sidebar = {}};
     for (size_t index = 0; index < controls.dialDiameters.size(); ++index)
         controls.dialDiameters.at(index) =
             reader.pixels("controls.dial.diameters." + juce::String(index));
     return controls;
+}
+
+// The values that version 3 added. A version 2 file keeps those of theme.
+void readVersion3(ThemeReader& reader, Theme& theme) {
+    ThemeControls& controls = theme.controls;
+    controls.stripFaderHeight = reader.pixels("controls.channelStrip.faderHeight");
+    controls.meter = {.barWidth = reader.pixels("controls.meter.barWidth"),
+                      .barGap = reader.pixels("controls.meter.barGap"),
+                      .segment = reader.pixels("controls.meter.segment"),
+                      .segmentGap = reader.pixels("controls.meter.segmentGap"),
+                      .clipHeight = reader.pixels("controls.meter.clipHeight")};
+    controls.sidebar = {.width = reader.pixels("controls.sidebar.width"),
+                        .rowHeight = reader.pixels("controls.sidebar.rowHeight"),
+                        .indent = reader.pixels("controls.sidebar.indent")};
+    // Lucide draws on a 24 px grid.
+    constexpr double gridSize = 24.0;
+    theme.icons = {.size = reader.pixels("icons.size"),
+                   .stroke = static_cast<float>(reader.number("icons.stroke", 0.0, gridSize))};
 }
 
 ThemeMotion readMotion(ThemeReader& reader) {
@@ -270,7 +291,15 @@ ConfigError loadTheme(const juce::File& file, Theme& theme) {
                  .type = readType(reader),
                  .grid = readGrid(reader),
                  .controls = readControls(reader),
+                 .icons = theme.icons,
                  .motion = readMotion(reader)};
+    if (static_cast<int>(content["version"]) >= 3) {
+        readVersion3(reader, loaded);
+    } else {
+        loaded.controls.stripFaderHeight = theme.controls.stripFaderHeight;
+        loaded.controls.meter = theme.controls.meter;
+        loaded.controls.sidebar = theme.controls.sidebar;
+    }
     for (size_t index = 0; index < loaded.trackColours.size(); ++index)
         loaded.trackColours.at(index) = reader.colour("trackColours." + juce::String(index));
 
