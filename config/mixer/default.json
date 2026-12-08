@@ -1,0 +1,16 @@
+{
+    "version": 1,
+    "newTrack": {
+        "faderDecibels": 0,
+        "pan": 0,
+        "muted": false
+    },
+    "master": {
+        "faderDecibels": 0
+    },
+    "soloBus": {
+        "mode": "pfl",
+        "levelDecibels": 0,
+        "visible": false
+    }
+}
