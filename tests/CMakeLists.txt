@@ -14,6 +14,7 @@ add_executable(daw_tests
     app/MainMenuTests.cpp
     app/MeterBallisticsTests.cpp
     app/MixerConfigTests.cpp
+    app/MixerTests.cpp
     app/TestDevice.cpp
     app/ThemeLookTests.cpp
     app/ThemeTests.cpp

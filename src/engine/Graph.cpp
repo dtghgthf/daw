@@ -31,6 +31,8 @@ NodeId Graph::hardwareInputNode() const { return committed.hardwareInput; }
 
 NodeId Graph::hardwareOutputNode() const { return committed.hardwareOutput; }
 
+int Graph::hardwareInputs() const { return edited.nodes.at(edited.hardwareInput).numOutputs; }
+
 void Graph::changeSettings(const GraphSettings& settings) {
     edited.nodes.at(edited.hardwareInput).numOutputs =
         std::clamp(settings.hardwareInputs, 0, channelLimit);

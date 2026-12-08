@@ -60,6 +60,9 @@ public:
 
     [[nodiscard]] NodeId hardwareInputNode() const;
     [[nodiscard]] NodeId hardwareOutputNode() const;
+    // The number of hardware inputs as the edits so far set it, so that a caller can check its
+    // connections before it makes the first.
+    [[nodiscard]] int hardwareInputs() const;
 
     // Changes the channel counts of the hardware nodes and the maximum block size, for example
     // after a change of audio device. Connections to hardware channels that no longer exist stay

@@ -68,6 +68,7 @@ TEST_CASE("Negative channel counts are raised to 0", "[engine][graph]") {
     CHECK(node->numInputChannels() == 0);
     CHECK(node->numOutputChannels() == 0);
     (void)graph.addNode(std::move(node));
+    CHECK(graph.hardwareInputs() == 0);
 
     CHECK(graph.connect({.node = graph.hardwareInputNode(), .channel = 0},
                         {.node = graph.hardwareOutputNode(), .channel = 0}) ==
@@ -89,6 +90,7 @@ TEST_CASE("Channel counts above the limit are lowered to it", "[engine][graph]")
     const auto node = std::make_unique<GainNode>(channelLimit + 1, 1.0f);
     CHECK(node->numInputChannels() == channelLimit);
     CHECK(node->numOutputChannels() == channelLimit);
+    CHECK(graph.hardwareInputs() == channelLimit);
 
     const NodeId in = graph.hardwareInputNode();
     const NodeId out = graph.hardwareOutputNode();
@@ -109,6 +111,7 @@ TEST_CASE("Changed settings take effect with commit", "[engine][graph]") {
           GraphResult::channelOutOfRange);
 
     graph.changeSettings({.hardwareInputs = 3, .hardwareOutputs = 3, .maxBlockSize = 64});
+    CHECK(graph.hardwareInputs() == 3);
     requireConnection(graph, {.node = in, .channel = 2}, {.node = out, .channel = 2});
     const auto input = makeTestSignal(3, numSamples);
     juce::AudioBuffer<float> silence(3, numSamples);

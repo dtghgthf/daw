@@ -16,6 +16,7 @@ add_library(daw_app STATIC
     MainMenu.cpp
     MainWindow.cpp
     MeterBallistics.cpp
+    Mixer.cpp
     MixerConfig.cpp
     RoutingMatrix.cpp
     SettingsWindow.cpp

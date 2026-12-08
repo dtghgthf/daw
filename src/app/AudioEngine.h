@@ -41,6 +41,9 @@ public:
 
     [[nodiscard]] AudioDevice& devices();
 
+    // The graph the device plays, for the mixer, which edits it on the same thread.
+    [[nodiscard]] Graph& audioGraph();
+
     // Sends a change message after a device was opened or failed to open, after the graph has
     // followed a restart of the device, and with every device event.
     [[nodiscard]] juce::ChangeBroadcaster& deviceChanges();

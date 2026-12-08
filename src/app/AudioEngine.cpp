@@ -45,6 +45,8 @@ DeviceStatus AudioEngine::open(const DeviceChoice& choice) {
 
 AudioDevice& AudioEngine::devices() { return device; }
 
+Graph& AudioEngine::audioGraph() { return graph; }
+
 juce::ChangeBroadcaster& AudioEngine::deviceChanges() { return changes; }
 
 bool AudioEngine::isConnected(int input, int output) const {

@@ -9,6 +9,8 @@
 #include "app/Language.h"
 #include "app/MainMenu.h"
 #include "app/MainWindow.h"
+#include "app/Mixer.h"
+#include "app/MixerConfig.h"
 #include "app/SettingsWindow.h"
 #include "app/Theme.h"
 #include "app/ThemeLook.h"
@@ -91,8 +93,20 @@ public:
             problems.add(describeConfigError(language, controlsFile, error));
         }
 
+        // Until a mixer config file is loaded, every strip starts at 0 dB.
+        MixerConfig mixerConfig;
+        const juce::File mixerFile = config.getChildFile("mixer/default.json");
+        if (const ConfigError error = loadMixerConfig(mixerFile, mixerConfig);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, mixerFile, error));
+        }
+
         engine = std::make_unique<AudioEngine>(engineConfig, createAudioDeviceTypes(),
                                                [this](DeviceEvent event) { deviceEvent(event); });
+        mixer = std::make_unique<Mixer>(
+            engine->audioGraph(),
+            juce::Decibels::decibelsToGain(static_cast<float>(engineConfig.panLawDecibels)),
+            mixerConfig);
         if (engine->openDefaultDevice() == DeviceStatus::failed)
             problems.add(
                 language.text("device.openFailed").replace("{detail}", engine->devices().error()));
@@ -108,6 +122,7 @@ public:
         setMenuBar(nullptr, {});
         settingsWindow = nullptr;
         window = nullptr;
+        mixer = nullptr;
         engine = nullptr;
         juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
         juce::LocalisedStrings::setCurrentMappings(nullptr);
@@ -214,6 +229,7 @@ private:
     std::unique_ptr<ThemeLook> look;
     std::unique_ptr<MainMenu> menu;
     std::unique_ptr<AudioEngine> engine;
+    std::unique_ptr<Mixer> mixer;
     std::unique_ptr<MainWindow> window;
     std::unique_ptr<SettingsWindow> settingsWindow;
 };
