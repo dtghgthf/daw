@@ -96,10 +96,11 @@ A task is done when:
 
 The review agent in `.claude/agents/quality-review.md` checks a step against this list. Claude
 runs it at the end of every step, before asking the owner to approve a commit, and passes it the
-change and the planned commit messages. The agent runs all checks itself and changes nothing.
-Claude tells the owner in German what the agent checked and found. Its findings are fixed only
-after the owner approves. Problems the Stop hook reports too (a failing debug build, test or
-clang-tidy check) are the exception: Claude fixes them at once and tells the owner.
+change and the planned commit messages. The agent itself runs the checks that fit the change,
+reports only blockers and points that should be fixed, and changes nothing. Claude tells the
+owner in German what the agent checked and found. Its findings are fixed only after the owner
+approves. Problems the Stop hook reports too (a failing debug build, test or clang-tidy check)
+are the exception: Claude fixes them at once and tells the owner.
 
 ## Git
 
