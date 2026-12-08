@@ -14,10 +14,17 @@ namespace daw {
 // The window of the development build: the device settings next to the routing matrix.
 class MainWindow final : public juce::DocumentWindow {
 public:
+    // The window keeps a reference to theme.
     MainWindow(const juce::String& title, AudioEngine& engine, const Language& language,
                const Theme& theme, const FaderBehaviour& fader);
 
+    // Redraws the window with the theme that the theme passed to the constructor now holds.
+    void themeChanged();
+
     void closeButtonPressed() override;
+
+private:
+    const Theme* currentTheme;
 };
 
 } // namespace daw

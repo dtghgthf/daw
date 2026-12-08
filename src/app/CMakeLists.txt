@@ -9,6 +9,7 @@ add_library(daw_app STATIC
     EngineConfig.cpp
     Fader.cpp
     Language.cpp
+    MainMenu.cpp
     MainWindow.cpp
     RoutingMatrix.cpp
     Theme.cpp

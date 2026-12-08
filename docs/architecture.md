@@ -206,8 +206,8 @@ One line per existing target. Add a line whenever a target is added.
 | `daw_juce` | JUCE modules, compiled once: `juce_core`, `juce_audio_basics`, `juce_audio_devices`, `juce_audio_formats`, `juce_audio_utils`, `juce_graphics`, `juce_gui_basics` and the modules they depend on | JUCE |
 | `daw_warnings` | Warning flags for our own targets, all warnings are errors | JUCE's recommended warning flags |
 | `daw_engine` | The audio graph: nodes, connections with levels and ramps, processing order, render plans and their handover to the audio thread | nothing but the standard library |
-| `daw_platform` | Platform layer: where the shipped config files and typefaces are | `daw_juce` |
-| `daw_app` | The application without `main()`: config files, language files, themes, the shipped typefaces, the controls and engine configs, the audio device and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
+| `daw_platform` | Platform layer: where the shipped config files and typefaces are, and the menu bar | `daw_juce` |
+| `daw_app` | The application without `main()`: config files, language files, themes, the shipped typefaces, the controls and engine configs, the audio device, the menu and the main window with device settings and routing matrix | `daw_engine`, `daw_juce` |
 | `daw` | The application bundle with `main()`, the shipped config files and typefaces | `daw_app`, `daw_platform` |
 | `daw_tests` | All tests, including the reference audio comparison in `tests/support` | `daw_app`, `daw_engine`, `daw_juce`, Catch2 |
 

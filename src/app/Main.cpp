@@ -5,15 +5,18 @@
 #include "app/ControlsConfig.h"
 #include "app/EngineConfig.h"
 #include "app/Language.h"
+#include "app/MainMenu.h"
 #include "app/MainWindow.h"
 #include "app/Theme.h"
 #include "app/ThemeLook.h"
 #include "app/Typefaces.h"
+#include "platform/MenuBar.h"
 #include "platform/ShippedFiles.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <utility>
 
 namespace daw {
 
@@ -41,15 +44,21 @@ public:
             problems.add(
                 language.text("typeface.cannotLoad").replace("{file}", file.getFullPathName()));
 
-        // Until a theme file is loaded, JUCE's own look applies.
-        const juce::File themeFile = config.getChildFile("themes/neutral-dark.json");
-        if (const ConfigError error = loadTheme(themeFile, theme);
+        // Until a theme file is loaded, JUCE's own look applies. The default theme also fills a
+        // theme file in version 1 and stands in for a typeface that isn't available.
+        const juce::File themeFolder = config.getChildFile("themes");
+        const juce::File defaultThemeFile = themeFolder.getChildFile("neutral-dark.json");
+        menu = std::make_unique<MainMenu>(language, themeFolder,
+                                          [this](const juce::File& file) { chooseTheme(file); });
+        if (const ConfigError error = loadTheme(defaultThemeFile, defaultTheme);
             error.problem != ConfigProblem::none) {
-            problems.add(describeConfigError(language, themeFile, error));
+            problems.add(describeConfigError(language, defaultThemeFile, error));
         } else {
-            look = std::make_unique<ThemeLook>(theme);
-            juce::LookAndFeel::setDefaultLookAndFeel(look.get());
+            theme = defaultTheme;
+            applyTheme();
+            menu->setCurrentTheme(defaultThemeFile);
         }
+        setMenuBar(menu.get());
 
         // Until an engine config file is loaded, levels switch without a ramp.
         EngineConfig engineConfig;
@@ -72,18 +81,11 @@ public:
         window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme,
                                               controls.fader);
 
-        if (!problems.isEmpty()) {
-            juce::NativeMessageBox::showForOptionsAsync(
-                juce::MessageBoxOptions()
-                    .withIconType(juce::MessageBoxIconType::WarningIcon)
-                    .withTitle(getApplicationName())
-                    .withMessage(problems.joinIntoString("\n\n"))
-                    .withButton(language.text("message.close"), 0),
-                nullptr);
-        }
+        showProblems(problems);
     }
 
     void shutdown() override {
+        setMenuBar(nullptr);
         window = nullptr;
         engine = nullptr;
         juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
@@ -93,11 +95,55 @@ public:
     void systemRequestedQuit() override { quit(); }
 
 private:
+    // A theme that can't be loaded leaves the current one active.
+    void chooseTheme(const juce::File& file) {
+        Theme chosen = defaultTheme;
+        if (const ConfigError error = loadTheme(file, chosen);
+            error.problem != ConfigProblem::none) {
+            showProblems({describeConfigError(language, file, error)});
+            return;
+        }
+        juce::StringArray problems;
+        if (const ConfigError error = replaceMissingTypefaces(chosen.type, defaultTheme.type);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, file, error));
+        }
+        theme = std::move(chosen);
+        applyTheme();
+        menu->setCurrentTheme(file);
+        showProblems(problems);
+    }
+
+    void applyTheme() {
+        if (look == nullptr) {
+            look = std::make_unique<ThemeLook>(theme);
+            juce::LookAndFeel::setDefaultLookAndFeel(look.get());
+        } else {
+            look->setTheme(theme);
+        }
+        if (window != nullptr)
+            window->themeChanged();
+    }
+
+    void showProblems(const juce::StringArray& problems) {
+        if (problems.isEmpty())
+            return;
+        juce::NativeMessageBox::showForOptionsAsync(
+            juce::MessageBoxOptions()
+                .withIconType(juce::MessageBoxIconType::WarningIcon)
+                .withTitle(getApplicationName())
+                .withMessage(problems.joinIntoString("\n\n"))
+                .withButton(language.text("message.close"), 0),
+            nullptr);
+    }
+
     Language language;
     Typefaces typefaces;
+    Theme defaultTheme;
     Theme theme;
     ControlsConfig controls;
     std::unique_ptr<ThemeLook> look;
+    std::unique_ptr<MainMenu> menu;
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<MainWindow> window;
 };

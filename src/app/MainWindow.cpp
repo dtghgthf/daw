@@ -32,6 +32,11 @@ public:
         setSize(initialWidth, initialHeight);
     }
 
+    void themeChanged() {
+        matrix.updateLayout();
+        sendLookAndFeelChange();
+    }
+
     void resized() override {
         juce::Rectangle<int> bounds = getLocalBounds();
         deviceSettings.setBounds(bounds.removeFromLeft(deviceSettingsWidth));
@@ -52,7 +57,8 @@ MainWindow::MainWindow(const juce::String& title, AudioEngine& engine, const Lan
     : juce::DocumentWindow(title,
                            juce::LookAndFeel::getDefaultLookAndFeel().findColour(
                                juce::ResizableWindow::backgroundColourId),
-                           juce::DocumentWindow::allButtons) {
+                           juce::DocumentWindow::allButtons),
+      currentTheme(&theme) {
     setUsingNativeTitleBar(true);
     // setContentOwned takes ownership.
     setContentOwned(std::make_unique<MainComponent>(engine, language, theme, fader).release(),
@@ -60,6 +66,12 @@ MainWindow::MainWindow(const juce::String& title, AudioEngine& engine, const Lan
     setResizable(true, true);
     centreWithSize(getWidth(), getHeight());
     setVisible(true);
+}
+
+void MainWindow::themeChanged() {
+    setBackgroundColour(currentTheme->colours.background);
+    if (auto* content = dynamic_cast<MainComponent*>(getContentComponent()))
+        content->themeChanged();
 }
 
 void MainWindow::closeButtonPressed() {

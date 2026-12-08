@@ -7,6 +7,7 @@ add_executable(daw_tests
     app/EngineConfigTests.cpp
     app/FaderTests.cpp
     app/LanguageTests.cpp
+    app/MainMenuTests.cpp
     app/ThemeLookTests.cpp
     app/ThemeTests.cpp
     app/TypefacesTests.cpp
