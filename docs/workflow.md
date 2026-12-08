@@ -77,8 +77,8 @@ in `tests/support`:
 - If a check fails, Claude has to fix the problem before ending the task. If the checks fail again
   after that, the task ends with a warning instead of looping. The log is `build/debug/verify.log`.
 
-The sanitizer presets are not part of the hook. Run them on purpose, at the latest before
-committing a change to the engine.
+The sanitizer presets are not part of the hook. Run them on purpose, once on the final state of a
+step that changes the engine, before committing it.
 
 ## Definition of done
 
@@ -109,7 +109,8 @@ are the exception: Claude fixes them at once and tells the owner.
 
 - Commit messages: `area: imperative summary`, for example `build: add sanitizer presets`.
   Current areas: `repo`, `deps`, `build`, `tooling`, `engine`, `app`, `config`, `tests`, `docs`.
-- Every commit builds and passes the tests on its own.
+- Every commit builds on its own. The last commit of a step passes all tests and, after a change
+  to the engine, the sanitizer presets; the commits before it are built, not tested.
 
 ### Updating a dependency
 
