@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include "app/Actions.h"
 #include "app/ConfigFile.h"
 #include "app/Language.h"
 #include "app/MainMenu.h"
@@ -39,12 +40,14 @@ juce::Array<ThemeItem> themeItems(MainMenu& menu) {
 } // namespace
 
 TEST_CASE("The theme menu lists the shipped themes by name", "[app][menu]") {
+    const juce::ScopedJuceInitialiser_GUI gui;
     Language language;
     REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
             ConfigProblem::none);
     const juce::File folder = shippedConfig().getChildFile("themes");
     juce::File chosen;
-    MainMenu menu(language, folder, [&chosen](const juce::File& file) { chosen = file; }, [] {});
+    juce::ApplicationCommandManager commands;
+    MainMenu menu(language, folder, [&chosen](const juce::File& file) { chosen = file; }, commands);
     menu.setCurrentTheme(folder.getChildFile("neutral-dark.json"));
 
     CHECK(menu.getMenuBarNames() == juce::StringArray{"View"});
@@ -60,35 +63,38 @@ TEST_CASE("The theme menu lists the shipped themes by name", "[app][menu]") {
 }
 
 TEST_CASE("Every shipped theme has a name in the language file", "[app][menu]") {
+    const juce::ScopedJuceInitialiser_GUI gui;
     Language language;
     REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
             ConfigProblem::none);
+    juce::ApplicationCommandManager commands;
     MainMenu menu(
         language, shippedConfig().getChildFile("themes"),
-        []([[maybe_unused]] const juce::File& file) {}, [] {});
+        []([[maybe_unused]] const juce::File& file) {}, commands);
 
     for (const ThemeItem& item : themeItems(menu))
         CHECK(!item.name.startsWith("theme."));
 }
 
-TEST_CASE("The application menu opens the settings", "[app][menu]") {
+TEST_CASE("The application menu holds the settings action", "[app][menu]") {
+    const juce::ScopedJuceInitialiser_GUI gui;
     Language language;
     REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
             ConfigProblem::none);
-    int requests = 0;
-    MainMenu menu(
+    juce::ApplicationCommandManager commands;
+    commands.registerCommand(commandInfo(Action::appSettings, language, {}));
+    const MainMenu menu(
         language, shippedConfig().getChildFile("themes"),
-        []([[maybe_unused]] const juce::File& file) {}, [&requests] { ++requests; });
+        []([[maybe_unused]] const juce::File& file) {}, commands);
 
     const juce::PopupMenu applicationMenu = menu.applicationMenu();
     juce::PopupMenu::MenuItemIterator items(applicationMenu);
     REQUIRE(items.next());
     const juce::PopupMenu::Item& settings = items.getItem();
     CHECK(settings.text == "Settings" + juce::String::charToString(0x2026));
+    CHECK(settings.itemID == static_cast<int>(Action::appSettings));
+    CHECK(settings.commandManager == &commands);
     CHECK(!items.next());
-
-    menu.menuItemSelected(settings.itemID, -1);
-    CHECK(requests == 1);
 }
 
 } // namespace daw::test

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 add_executable(daw_tests
+    app/ActionsTests.cpp
     app/AudioDeviceTests.cpp
     app/ConfigFileTests.cpp
     app/ControlsConfigTests.cpp

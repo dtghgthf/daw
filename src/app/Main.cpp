@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+#include "app/Actions.h"
 #include "app/AudioEngine.h"
 #include "app/ConfigFile.h"
 #include "app/ControlsConfig.h"
@@ -47,12 +48,19 @@ public:
             problems.add(
                 language.text("typeface.cannotLoad").replace("{file}", file.getFullPathName()));
 
+        // Until a shortcuts config file is loaded, no action has a key.
+        const juce::File shortcutsFile = config.getChildFile("shortcuts/default.json");
+        if (const ConfigError error = loadShortcutsConfig(shortcutsFile, shortcuts);
+            error.problem != ConfigProblem::none) {
+            problems.add(describeConfigError(language, shortcutsFile, error));
+        }
+        commands.registerAllCommandsForTarget(this);
+
         // Until a theme file is loaded, JUCE's own look applies. The default theme also fills a
         // theme file in version 1 and stands in for a typeface that isn't available.
         const juce::File themeFolder = config.getChildFile("themes");
         menu = std::make_unique<MainMenu>(
-            language, themeFolder, [this](const juce::File& file) { chooseTheme(file); },
-            [this] { showSettings(); });
+            language, themeFolder, [this](const juce::File& file) { chooseTheme(file); }, commands);
         std::vector<ThemeFailure> themeFailures;
         const juce::File startTheme = loadStartTheme(themeFolder.getChildFile("neutral-dark.json"),
                                                      defaultTheme, themeFailures);
@@ -63,7 +71,7 @@ public:
             applyTheme();
             menu->setCurrentTheme(startTheme);
         }
-        setMenuBar(menu.get(), menu->applicationMenu(), MainMenu::settingsItem);
+        setMenuBar(menu.get(), menu->applicationMenu());
 
         // Until an engine config file is loaded, levels switch without a ramp.
         EngineConfig engineConfig;
@@ -87,12 +95,13 @@ public:
 
         window = std::make_unique<MainWindow>(getApplicationName(), *engine, language, theme,
                                               controls.fader);
+        window->addKeyListener(commands.getKeyMappings());
 
         showProblems(problems);
     }
 
     void shutdown() override {
-        setMenuBar(nullptr, {}, MainMenu::settingsItem);
+        setMenuBar(nullptr, {});
         settingsWindow = nullptr;
         window = nullptr;
         engine = nullptr;
@@ -101,6 +110,22 @@ public:
     }
 
     void systemRequestedQuit() override { quit(); }
+
+    // The actions of the application. JUCE's own, such as quit, stay with the platform's menu.
+    void getAllCommands(juce::Array<juce::CommandID>& ids) override {
+        ids.add(static_cast<juce::CommandID>(Action::appSettings));
+    }
+
+    void getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) override {
+        info = commandInfo(static_cast<Action>(id), language, shortcuts);
+    }
+
+    bool perform(const InvocationInfo& info) override {
+        if (static_cast<Action>(info.commandID) != Action::appSettings)
+            return false;
+        showSettings();
+        return true;
+    }
 
 private:
     // A theme that can't be loaded leaves the current one active.
@@ -123,8 +148,10 @@ private:
     }
 
     void showSettings() {
-        if (settingsWindow == nullptr)
+        if (settingsWindow == nullptr) {
             settingsWindow = std::make_unique<SettingsWindow>(*engine, language, theme);
+            settingsWindow->addKeyListener(commands.getKeyMappings());
+        }
         settingsWindow->setVisible(true);
         settingsWindow->toFront(true);
     }
@@ -177,6 +204,8 @@ private:
     Theme defaultTheme;
     Theme theme;
     ControlsConfig controls;
+    ShortcutsConfig shortcuts;
+    juce::ApplicationCommandManager commands;
     std::unique_ptr<ThemeLook> look;
     std::unique_ptr<MainMenu> menu;
     std::unique_ptr<AudioEngine> engine;
