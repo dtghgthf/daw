@@ -112,7 +112,8 @@ public:
                 language.text("device.openFailed").replace("{detail}", engine->devices().error()));
 
         window = std::make_unique<MainWindow>(getApplicationName(), *engine, *mixer, language,
-                                              theme, controls.fader);
+                                              theme, controls, icons, shortcuts, commands,
+                                              mixerConfig.soloBusVisible);
         window->addKeyListener(commands.getKeyMappings());
 
         showProblems(problems);
@@ -151,6 +152,12 @@ public:
         case Action::viewTheme:
             showSettings(SettingsPage::theme);
             return true;
+        // The mixer view performs these.
+        case Action::trackAdd:
+        case Action::trackRename:
+        case Action::trackDelete:
+        case Action::mixerShowSoloBus:
+            return false;
         }
         return false;
     }

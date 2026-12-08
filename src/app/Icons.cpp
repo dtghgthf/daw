@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace daw {
 
@@ -50,6 +51,20 @@ void Icons::draw(juce::Graphics& g, const juce::String& name, juce::Rectangle<fl
     path.applyTransform(juce::AffineTransform::scale(scale).translated(icon.getPosition()));
     g.strokePath(path, juce::PathStrokeType(look.stroke * scale, juce::PathStrokeType::curved,
                                             juce::PathStrokeType::rounded));
+}
+
+IconButton::IconButton(const juce::String& name, const Icons& icons, juce::String icon,
+                       const Theme& look)
+    : juce::Button(name), iconSet(&icons), iconName(std::move(icon)), theme(&look) {
+    setTooltip(name);
+}
+
+void IconButton::paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted,
+                             bool shouldDrawButtonAsDown) {
+    getLookAndFeel().drawButtonBackground(g, *this, theme->colours.background,
+                                          shouldDrawButtonAsHighlighted, shouldDrawButtonAsDown);
+    g.setColour(theme->colours.text);
+    iconSet->draw(g, iconName, getLocalBounds().toFloat(), theme->icons);
 }
 
 } // namespace daw

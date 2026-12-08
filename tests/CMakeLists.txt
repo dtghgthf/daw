@@ -2,6 +2,7 @@
 
 add_executable(daw_tests
     app/ActionsTests.cpp
+    app/AddTrackPanelTests.cpp
     app/AudioDeviceTests.cpp
     app/ConfigFileTests.cpp
     app/ControlsConfigTests.cpp
@@ -14,6 +15,7 @@ add_executable(daw_tests
     app/MainMenuTests.cpp
     app/MeterBallisticsTests.cpp
     app/MixerConfigTests.cpp
+    app/MixerLabelsTests.cpp
     app/MixerTests.cpp
     app/ShortcutSettingsTests.cpp
     app/TestDevice.cpp

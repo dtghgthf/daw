@@ -12,6 +12,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <set>
 #include <type_traits>
 
 namespace daw::test {
@@ -155,6 +156,18 @@ TEST_CASE("A track is renamed", "[app][mixer]") {
     scene.mixer.renameTrack(id, "Vocals");
 
     CHECK(scene.mixer.track(id)->name == "Vocals");
+}
+
+TEST_CASE("The used inputs are those of every track", "[app][mixer]") {
+    MixerScene scene;
+    CHECK(scene.mixer.hardwareInputs() == 4);
+    CHECK(scene.mixer.usedInputs().empty());
+
+    addTrack(scene, 0, 2);
+    addTrack(scene, 3, 1);
+    addTrack(scene, 3, 1);
+
+    CHECK(scene.mixer.usedInputs() == std::set<int>{0, 1, 3});
 }
 
 TEST_CASE("Another input of the same width keeps the strip", "[app][mixer]") {

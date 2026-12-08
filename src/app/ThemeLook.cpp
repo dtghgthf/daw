@@ -124,14 +124,33 @@ void ThemeLook::drawHoverOutline(juce::Graphics& g, juce::Rectangle<float> bound
 }
 
 juce::Font ThemeLook::getTextButtonFont([[maybe_unused]] juce::TextButton& button,
-                                        [[maybe_unused]] int buttonHeight) {
-    return textFont(current.type.bodySize, current.type.labelWeight);
+                                        int buttonHeight) {
+    const float size = buttonHeight <= current.grid.stripControlHeight ? current.type.labelSize
+                                                                       : current.type.bodySize;
+    return textFont(size, current.type.labelWeight);
+}
+
+void ThemeLook::drawButtonText(juce::Graphics& g, juce::TextButton& button,
+                               bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) {
+    if (!button.findColour(juce::TextButton::buttonColourId).isTransparent()) {
+        LookAndFeel_V4::drawButtonText(g, button, shouldDrawButtonAsHighlighted,
+                                       shouldDrawButtonAsDown);
+        return;
+    }
+    const bool hovered =
+        (shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown) && button.isEnabled();
+    g.setColour(hovered ? current.colours.text : current.colours.secondaryText);
+    g.setFont(getTextButtonFont(button, button.getHeight()));
+    g.drawFittedText(button.getButtonText(), button.getLocalBounds(), juce::Justification::centred,
+                     1);
 }
 
 void ThemeLook::drawButtonBackground(juce::Graphics& g, juce::Button& button,
                                      const juce::Colour& backgroundColour,
                                      bool shouldDrawButtonAsHighlighted,
                                      bool shouldDrawButtonAsDown) {
+    if (backgroundColour.isTransparent())
+        return;
     const juce::Rectangle<float> bounds = button.getLocalBounds().toFloat();
     const float corner = current.grid.controlCorner;
     g.setColour(backgroundColour);
@@ -400,6 +419,36 @@ void ThemeLook::drawLevelMeter(juce::Graphics& g, int width, int height, float l
         g.fillRect(juce::Rectangle<float>(static_cast<float>(block) * blockWidth, 0.0f,
                                           blockWidth - gap, static_cast<float>(height)));
     }
+}
+
+void ThemeLook::drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
+                                 float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
+                                 juce::Slider& slider) {
+    const ThemeControls& controls = current.controls;
+    const juce::Rectangle<float> area = juce::Rectangle<int>(x, y, width, height).toFloat();
+    const float radius = (std::min(area.getWidth(), area.getHeight()) - controls.dialStroke) / 2.0f;
+    const juce::Point<float> centre = area.getCentre();
+    const float angle = rotaryStartAngle + (sliderPos * (rotaryEndAngle - rotaryStartAngle));
+    const bool hasZero = slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0;
+    const float zero =
+        hasZero ? rotaryStartAngle + (static_cast<float>(slider.valueToProportionOfLength(0.0)) *
+                                      (rotaryEndAngle - rotaryStartAngle))
+                : rotaryStartAngle;
+    const juce::PathStrokeType stroke(controls.dialStroke);
+
+    juce::Path track;
+    track.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, rotaryStartAngle, rotaryEndAngle,
+                        true);
+    g.setColour(current.colours.line);
+    g.strokePath(track, stroke);
+
+    juce::Path value;
+    value.addCentredArc(centre.x, centre.y, radius, radius, 0.0f, std::min(zero, angle),
+                        std::max(zero, angle), true);
+    value.startNewSubPath(centre);
+    value.lineTo(centre.getPointOnCircumference(radius, angle));
+    g.setColour(slider.isEnabled() ? current.colours.text : current.colours.secondaryText);
+    g.strokePath(value, stroke);
 }
 
 int ThemeLook::getSliderThumbRadius(juce::Slider& slider) {

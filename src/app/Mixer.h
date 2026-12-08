@@ -13,6 +13,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace daw {
@@ -67,6 +68,10 @@ public:
     [[nodiscard]] const Track* track(StripId id) const;
     // The master or a track, or nullptr if no track has this id.
     [[nodiscard]] const MixerStrip* strip(StripId id) const;
+    // The number of hardware inputs a track can take.
+    [[nodiscard]] int hardwareInputs() const;
+    // The hardware inputs that feed at least one track.
+    [[nodiscard]] std::set<int> usedInputs() const;
 
     // Adds a track at the end, mono with one channel or stereo with two, with the start values of
     // the config. Returns its id, or nothing if the hardware inputs don't exist.

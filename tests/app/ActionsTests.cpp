@@ -29,14 +29,16 @@ ShortcutsConfig settingsOnKey(const juce::KeyPress& key) {
 
 } // namespace
 
-TEST_CASE("The shipped shortcuts open the settings with Cmd+,", "[app][actions]") {
+TEST_CASE("The shipped shortcuts open the settings with Cmd+, and delete a track with Backspace",
+          "[app][actions]") {
     ShortcutsConfig config;
     REQUIRE(loadShortcutsConfig(shippedConfig().getChildFile("shortcuts/default.json"), config)
                 .problem == ConfigProblem::none);
 
-    REQUIRE(config.keys.size() == 1);
+    REQUIRE(config.keys.size() == 2);
     CHECK(config.keys[Action::appSettings] ==
           juce::KeyPress(',', juce::ModifierKeys::commandModifier, 0));
+    CHECK(config.keys[Action::trackDelete] == juce::KeyPress(juce::KeyPress::backspaceKey));
 }
 
 TEST_CASE("A shortcuts config file reads keys as JUCE describes them", "[app][actions]") {

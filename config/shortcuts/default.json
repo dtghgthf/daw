@@ -1,6 +1,7 @@
 {
     "version": 1,
     "shortcuts": {
-        "app.settings": "command + ,"
+        "app.settings": "command + ,",
+        "track.delete": "backspace"
     }
 }

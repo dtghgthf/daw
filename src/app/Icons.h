@@ -6,6 +6,7 @@
 
 #include <juce_core/juce_core.h>
 #include <juce_graphics/juce_graphics.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <map>
 
@@ -27,6 +28,23 @@ public:
 
 private:
     std::map<juce::String, juce::Path> outlines;
+};
+
+// A button that shows an icon in the text colour, with the outline of a text button. Its name is
+// its tooltip.
+class IconButton final : public juce::Button {
+public:
+    // The button keeps references to icons and theme.
+    IconButton(const juce::String& name, const Icons& icons, juce::String icon, const Theme& look);
+
+protected:
+    void paintButton(juce::Graphics& g, bool shouldDrawButtonAsHighlighted,
+                     bool shouldDrawButtonAsDown) override;
+
+private:
+    const Icons* iconSet;
+    juce::String iconName;
+    const Theme* theme;
 };
 
 } // namespace daw

@@ -12,6 +12,10 @@ namespace daw {
 
 // Draws JUCE's controls in the design of docs/style-guide.md, with every colour, size and typeface
 // from a theme. JUCE expects a look to be a subclass of one of its own.
+//
+// A text button whose button colour is transparent is a quiet button: it has no outline, and its
+// text takes the secondary text colour, or the text colour under the pointer. A text button as
+// high as the controls of a channel strip takes the label size.
 class ThemeLook final : public juce::LookAndFeel_V4 {
 public:
     explicit ThemeLook(const Theme& theme);
@@ -26,6 +30,8 @@ public:
     [[nodiscard]] juce::Font valueFont(float size) const;
 
     juce::Font getTextButtonFont(juce::TextButton& button, int buttonHeight) override;
+    void drawButtonText(juce::Graphics& g, juce::TextButton& button,
+                        bool shouldDrawButtonAsHighlighted, bool shouldDrawButtonAsDown) override;
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,
                               const juce::Colour& backgroundColour,
                               bool shouldDrawButtonAsHighlighted,
@@ -75,6 +81,12 @@ public:
     float getCallOutBoxCornerSize(const juce::CallOutBox& box) override;
 
     void drawLevelMeter(juce::Graphics& g, int width, int height, float level) override;
+
+    // A dial over the slider's rotary arc. A range with 0 inside, such as pan, fills from 0; any
+    // other from its start.
+    void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                          float rotaryStartAngle, float rotaryEndAngle,
+                          juce::Slider& slider) override;
 
     int getSliderThumbRadius(juce::Slider& slider) override;
     void drawLinearSlider(juce::Graphics& g, int x, int y, int width, int height, float sliderPos,

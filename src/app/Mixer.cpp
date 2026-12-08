@@ -202,6 +202,17 @@ MixerStrip* Mixer::findStrip(StripId id) {
     return found != nullptr ? &found->mix : nullptr;
 }
 
+int Mixer::hardwareInputs() const { return graph->hardwareInputs(); }
+
+std::set<int> Mixer::usedInputs() const {
+    std::set<int> used;
+    for (const Track& track : trackList) {
+        for (int channel = 0; channel < track.channels; ++channel)
+            used.insert(track.firstInput + channel);
+    }
+    return used;
+}
+
 bool Mixer::inputsExist(int firstInput, int channels) const {
     return (channels == 1 || channels == 2) && firstInput >= 0 &&
            firstInput + channels <= graph->hardwareInputs();

@@ -19,6 +19,10 @@ enum class Action : juce::CommandID {
     appSettings = 1,
     viewRouting,
     viewTheme,
+    trackAdd,
+    trackRename,
+    trackDelete,
+    mixerShowSoloBus,
 };
 
 // The name of an action is its key in the shortcuts config files and, after "action.", in the
@@ -33,6 +37,10 @@ inline constexpr std::array namedActions{
     NamedAction{.action = Action::appSettings, .name = "app.settings"},
     NamedAction{.action = Action::viewRouting, .name = "view.routing"},
     NamedAction{.action = Action::viewTheme, .name = "view.theme"},
+    NamedAction{.action = Action::trackAdd, .name = "track.add"},
+    NamedAction{.action = Action::trackRename, .name = "track.rename"},
+    NamedAction{.action = Action::trackDelete, .name = "track.delete"},
+    NamedAction{.action = Action::mixerShowSoloBus, .name = "mixer.showSoloBus"},
 };
 
 // The settings of a shortcuts config file: the key of each action that has one.
