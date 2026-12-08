@@ -72,8 +72,8 @@ in `tests/support`:
 - When Claude is about to end a task, `.claude/hooks/verify.sh` builds the debug preset, runs all
   tests and runs clang-tidy on the `.cpp` files changed since its last successful run. A changed
   header selects the `.cpp` file of the same name. The hook is skipped when no build input changed:
-  CMake files, presets, `cmake/`, `config/`, `src/`, `tests/`, `.clang-tidy` and the submodule
-  commits.
+  CMake files, presets, `cmake/`, `config/`, `resources/`, `src/`, `tests/`, `.clang-tidy` and the
+  submodule commits.
 - If a check fails, Claude has to fix the problem before ending the task. If the checks fail again
   after that, the task ends with a warning instead of looping. The log is `build/debug/verify.log`.
 

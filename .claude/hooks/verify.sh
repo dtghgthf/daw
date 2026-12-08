@@ -17,7 +17,7 @@ build_dir=build/debug
 stamp="$build_dir/verify-stamp"
 log="$build_dir/verify.log"
 clang_tidy=/opt/homebrew/opt/llvm/bin/clang-tidy
-inputs=(CMakeLists.txt CMakePresets.json cmake config src tests .clang-tidy)
+inputs=(CMakeLists.txt CMakePresets.json cmake config resources src tests .clang-tidy)
 
 # One "hash  path" line per input file, plus the checked-out submodule commits.
 fingerprint() {

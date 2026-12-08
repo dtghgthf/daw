@@ -51,7 +51,7 @@ question, never as a finding.
    starts with `env -u DAW_UPDATE_REFERENCES`, so that render tests compare with their references
    instead of rewriting them.
    - `cmake --workflow --preset debug`, only when the change touches a build input: CMake files,
-     presets, cmake/, config/, src/, tests/, .clang-tidy or the submodule commits
+     presets, cmake/, config/, resources/, src/, tests/, .clang-tidy or the submodule commits
    - `cmake --workflow --preset <preset>` for release, asan, tsan and rtsan, only for an engine
      change: files under src/engine/, any other code that runs on the audio thread, the engine
      tests (tests/engine/, tests/support/, tests/references/) or the build setup (the top-level
