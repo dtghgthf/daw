@@ -16,85 +16,70 @@ namespace {
 
 juce::File shippedConfig() { return {DAW_CONFIG_DIRECTORY}; }
 
-struct ThemeItem {
-    juce::String name;
-    bool ticked = false;
+struct Item {
+    juce::String text;
     int id = 0;
+    const juce::ApplicationCommandManager* commands = nullptr;
 };
 
-// The items of View > Theme.
-juce::Array<ThemeItem> themeItems(MainMenu& menu) {
-    juce::Array<ThemeItem> items;
-    const juce::PopupMenu viewMenu = menu.getMenuForIndex(0, {});
-    for (juce::PopupMenu::MenuItemIterator view(viewMenu); view.next();) {
-        if (view.getItem().subMenu == nullptr)
-            continue;
-        for (juce::PopupMenu::MenuItemIterator theme(*view.getItem().subMenu); theme.next();) {
-            const juce::PopupMenu::Item& item = theme.getItem();
-            items.add({.name = item.text, .ticked = item.isTicked, .id = item.itemID});
-        }
+juce::Array<Item> itemsOf(const juce::PopupMenu& menu) {
+    juce::Array<Item> items;
+    for (juce::PopupMenu::MenuItemIterator iterator(menu); iterator.next();) {
+        const juce::PopupMenu::Item& item = iterator.getItem();
+        items.add({.text = item.text, .id = item.itemID, .commands = item.commandManager});
     }
     return items;
 }
 
+// A menu on commands that have every action registered.
+class TestMenu {
+public:
+    TestMenu() {
+        REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
+                ConfigProblem::none);
+        for (const NamedAction& named : namedActions)
+            commands.registerCommand(commandInfo(named.action, language, {}));
+    }
+
+    [[nodiscard]] MainMenu& menu() { return mainMenu; }
+    [[nodiscard]] const juce::ApplicationCommandManager& manager() const { return commands; }
+
+private:
+    const juce::ScopedJuceInitialiser_GUI gui;
+    Language language;
+    juce::ApplicationCommandManager commands;
+    MainMenu mainMenu{language, commands};
+};
+
+juce::String withEllipsis(const juce::String& text) {
+    return text + juce::String::charToString(0x2026);
+}
+
 } // namespace
 
-TEST_CASE("The theme menu lists the shipped themes by name", "[app][menu]") {
-    const juce::ScopedJuceInitialiser_GUI gui;
-    Language language;
-    REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
-            ConfigProblem::none);
-    const juce::File folder = shippedConfig().getChildFile("themes");
-    juce::File chosen;
-    juce::ApplicationCommandManager commands;
-    MainMenu menu(language, folder, [&chosen](const juce::File& file) { chosen = file; }, commands);
-    menu.setCurrentTheme(folder.getChildFile("neutral-dark.json"));
-
-    CHECK(menu.getMenuBarNames() == juce::StringArray{"View"});
-    const juce::Array<ThemeItem> items = themeItems(menu);
-    REQUIRE(items.size() == 2);
-    CHECK(items[0].name == "Console");
-    CHECK(!items[0].ticked);
-    CHECK(items[1].name == "Neutral dark");
-    CHECK(items[1].ticked);
-
-    menu.menuItemSelected(items[0].id, 0);
-    CHECK(chosen == folder.getChildFile("console.json"));
-}
-
-TEST_CASE("Every shipped theme has a name in the language file", "[app][menu]") {
-    const juce::ScopedJuceInitialiser_GUI gui;
-    Language language;
-    REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
-            ConfigProblem::none);
-    juce::ApplicationCommandManager commands;
-    MainMenu menu(
-        language, shippedConfig().getChildFile("themes"),
-        []([[maybe_unused]] const juce::File& file) {}, commands);
-
-    for (const ThemeItem& item : themeItems(menu))
-        CHECK(!item.name.startsWith("theme."));
-}
-
 TEST_CASE("The application menu holds the settings action", "[app][menu]") {
-    const juce::ScopedJuceInitialiser_GUI gui;
-    Language language;
-    REQUIRE(language.load(shippedConfig().getChildFile("languages/en.json")).problem ==
-            ConfigProblem::none);
-    juce::ApplicationCommandManager commands;
-    commands.registerCommand(commandInfo(Action::appSettings, language, {}));
-    const MainMenu menu(
-        language, shippedConfig().getChildFile("themes"),
-        []([[maybe_unused]] const juce::File& file) {}, commands);
+    TestMenu test;
 
-    const juce::PopupMenu applicationMenu = menu.applicationMenu();
-    juce::PopupMenu::MenuItemIterator items(applicationMenu);
-    REQUIRE(items.next());
-    const juce::PopupMenu::Item& settings = items.getItem();
-    CHECK(settings.text == "Settings" + juce::String::charToString(0x2026));
-    CHECK(settings.itemID == static_cast<int>(Action::appSettings));
-    CHECK(settings.commandManager == &commands);
-    CHECK(!items.next());
+    const juce::Array<Item> items = itemsOf(test.menu().applicationMenu());
+
+    REQUIRE(items.size() == 1);
+    CHECK(items[0].text == withEllipsis("Settings"));
+    CHECK(items[0].id == static_cast<int>(Action::appSettings));
+    CHECK(items[0].commands == &test.manager());
+}
+
+TEST_CASE("The view menu opens the routing and the theme settings", "[app][menu]") {
+    TestMenu test;
+
+    CHECK(test.menu().getMenuBarNames() == juce::StringArray{"View"});
+    const juce::Array<Item> items = itemsOf(test.menu().getMenuForIndex(0, "View"));
+
+    REQUIRE(items.size() == 2);
+    CHECK(items[0].text == withEllipsis("Routing"));
+    CHECK(items[0].id == static_cast<int>(Action::viewRouting));
+    CHECK(items[1].text == withEllipsis("Theme"));
+    CHECK(items[1].id == static_cast<int>(Action::viewTheme));
+    CHECK(items[1].commands == &test.manager());
 }
 
 } // namespace daw::test

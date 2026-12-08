@@ -22,6 +22,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -64,9 +65,8 @@ public:
 
         // Until a theme file is loaded, JUCE's own look applies. The default theme also fills a
         // theme file in version 1 and stands in for a typeface that isn't available.
-        const juce::File themeFolder = config.getChildFile("themes");
-        menu = std::make_unique<MainMenu>(
-            language, themeFolder, [this](const juce::File& file) { chooseTheme(file); }, commands);
+        themeFolder = config.getChildFile("themes");
+        menu = std::make_unique<MainMenu>(language, commands);
         std::vector<ThemeFailure> themeFailures;
         const juce::File startTheme = loadStartTheme(themeFolder.getChildFile("neutral-dark.json"),
                                                      defaultTheme, themeFailures);
@@ -75,7 +75,7 @@ public:
         if (startTheme != juce::File()) {
             theme = defaultTheme;
             applyTheme();
-            menu->setCurrentTheme(startTheme);
+            themeFile = startTheme;
         }
         setMenuBar(menu.get(), menu->applicationMenu());
 
@@ -132,7 +132,8 @@ public:
 
     // The actions of the application. JUCE's own, such as quit, stay with the platform's menu.
     void getAllCommands(juce::Array<juce::CommandID>& ids) override {
-        ids.add(static_cast<juce::CommandID>(Action::appSettings));
+        for (const Action action : {Action::appSettings, Action::viewRouting, Action::viewTheme})
+            ids.add(static_cast<juce::CommandID>(action));
     }
 
     void getCommandInfo(juce::CommandID id, juce::ApplicationCommandInfo& info) override {
@@ -140,10 +141,18 @@ public:
     }
 
     bool perform(const InvocationInfo& info) override {
-        if (static_cast<Action>(info.commandID) != Action::appSettings)
-            return false;
-        showSettings();
-        return true;
+        switch (static_cast<Action>(info.commandID)) {
+        case Action::appSettings:
+            showSettings(std::nullopt);
+            return true;
+        case Action::viewRouting:
+            showSettings(SettingsPage::routing);
+            return true;
+        case Action::viewTheme:
+            showSettings(SettingsPage::theme);
+            return true;
+        }
+        return false;
     }
 
 private:
@@ -161,16 +170,24 @@ private:
             problems.add(describeConfigError(language, file, error));
         }
         theme = std::move(chosen);
+        themeFile = file;
         applyTheme();
-        menu->setCurrentTheme(file);
+        if (settingsWindow != nullptr)
+            settingsWindow->setCurrentTheme(file);
         showProblems(problems);
     }
 
-    void showSettings() {
+    // Settings… keeps the page shown last.
+    void showSettings(std::optional<SettingsPage> page) {
         if (settingsWindow == nullptr) {
-            settingsWindow = std::make_unique<SettingsWindow>(*engine, language, theme);
+            settingsWindow = std::make_unique<SettingsWindow>(
+                *engine, *mixer, language, theme, controls.fader, commands, themeFolder,
+                [this](const juce::File& file) { chooseTheme(file); });
+            settingsWindow->setCurrentTheme(themeFile);
             settingsWindow->addKeyListener(commands.getKeyMappings());
         }
+        if (page.has_value())
+            settingsWindow->showPage(*page);
         settingsWindow->setVisible(true);
         settingsWindow->toFront(true);
     }
@@ -222,6 +239,9 @@ private:
     Typefaces typefaces;
     Icons icons;
     Theme defaultTheme;
+    juce::File themeFolder;
+    // The file of the current theme, or a File without a path before the first theme is loaded.
+    juce::File themeFile;
     Theme theme;
     ControlsConfig controls;
     ShortcutsConfig shortcuts;

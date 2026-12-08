@@ -6,11 +6,8 @@
 #include "engine/EngineLimits.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstddef>
 #include <limits>
-#include <utility>
 
 namespace daw {
 
@@ -42,10 +39,6 @@ DeviceSettings::DeviceSettings(AudioEngine& audioEngine, const Language& texts, 
     outputBox.onChange = [this] { chooseDevice(false); };
     sampleRateBox.onChange = [this] { chooseSampleRate(); };
     blockSizeBox.onChange = [this] { chooseBlockSize(); };
-
-    channelView.setViewedComponent(&channels, false);
-    channelView.setScrollBarsShown(true, false);
-    addAndMakeVisible(channelView);
 
     engine->deviceChanges().addChangeListener(this);
     refresh();
@@ -99,9 +92,6 @@ void DeviceSettings::refresh() {
             blockSizeBox.setSelectedId(itemId(index), juce::dontSendNotification);
     }
     blockSizeBox.setEnabled(!blockSizes.isEmpty());
-
-    fillChannels(inputSwitches, device.inputChannelNames(), choice.inputChannels, true);
-    fillChannels(outputSwitches, device.outputChannelNames(), choice.outputChannels, false);
     resized();
     repaint();
 }
@@ -120,30 +110,6 @@ void DeviceSettings::fillDevices(juce::ComboBox& box, const juce::StringArray& n
     else
         // A device that isn't available keeps its name in the box.
         box.setText(chosen, juce::dontSendNotification);
-}
-
-void DeviceSettings::fillChannels(std::vector<std::unique_ptr<juce::ToggleButton>>& switches,
-                                  const juce::StringArray& names, const juce::BigInteger& active,
-                                  bool inputs) {
-    const bool sameNames =
-        std::ranges::equal(switches, names, [](const auto& button, const juce::String& name) {
-            return button->getButtonText() == name;
-        });
-    if (!sameNames) {
-        switches.clear();
-        for (int channel = 0; channel < names.size(); ++channel) {
-            auto button = std::make_unique<juce::ToggleButton>(names[channel]);
-            button->setComponentID((inputs ? "input." : "output.") + juce::String(channel));
-            button->onClick = [this, inputs, channel, toggle = button.get()] {
-                switchChannel(inputs, channel, toggle->getToggleState());
-            };
-            channels.addAndMakeVisible(*button);
-            switches.push_back(std::move(button));
-        }
-    }
-    for (std::size_t channel = 0; channel < switches.size(); ++channel)
-        switches[channel]->setToggleState(active[static_cast<int>(channel)],
-                                          juce::dontSendNotification);
 }
 
 void DeviceSettings::chooseType() {
@@ -187,12 +153,6 @@ void DeviceSettings::chooseBlockSize() {
     engine->open(choice);
 }
 
-void DeviceSettings::switchChannel(bool input, int channel, bool on) {
-    DeviceChoice choice = engine->devices().choice();
-    (input ? choice.inputChannels : choice.outputChannels).setBit(channel, on);
-    engine->open(choice);
-}
-
 void DeviceSettings::updateLayout() {
     resized();
     repaint();
@@ -213,21 +173,6 @@ std::vector<DeviceSettings::Row> DeviceSettings::rows() {
     result.push_back({.label = language->text("settings.sampleRate"), .control = &sampleRateBox});
     result.push_back({.label = language->text("settings.blockSize"), .control = &blockSizeBox});
     return result;
-}
-
-juce::Rectangle<int> DeviceSettings::channelArea() {
-    const ThemeGrid& grid = theme->grid;
-    const auto numRows = static_cast<int>(rows().size());
-    const int rowsBottom = grid.spacing.at(3) + (numRows * grid.textControlHeight) +
-                           ((numRows - 1) * grid.spacing.at(1));
-    return getLocalBounds()
-        .reduced(grid.spacing.at(3), 0)
-        .withTop(rowsBottom + grid.spacing.at(4))
-        .withBottom(statusArea().getY() - grid.spacing.at(4));
-}
-
-int DeviceSettings::channelColumnWidth() const {
-    return (channelView.getMaximumVisibleWidth() - theme->grid.spacing.at(3)) / 2;
 }
 
 juce::String DeviceSettings::statusText() const {
@@ -259,9 +204,14 @@ juce::Rectangle<int> DeviceSettings::statusTextArea(juce::Rectangle<int> status)
     return status.reduced(step).withTrimmedLeft(2 * step);
 }
 
-juce::Rectangle<int> DeviceSettings::statusArea() const {
+juce::Rectangle<int> DeviceSettings::statusArea() {
     const ThemeGrid& grid = theme->grid;
-    const juce::Rectangle<int> bottom = getLocalBounds().reduced(grid.spacing.at(3));
+    const auto numRows = static_cast<int>(rows().size());
+    const int rowsHeight =
+        (numRows * grid.textControlHeight) + ((numRows - 1) * grid.spacing.at(1));
+    const juce::Rectangle<int> bottom = getLocalBounds()
+                                            .reduced(grid.spacing.at(3))
+                                            .withTrimmedTop(rowsHeight + grid.spacing.at(4));
     // The text wraps instead of being cut off.
     juce::GlyphArrangement glyphs;
     glyphs.addJustifiedText(font(theme->type.bodySize, theme->type.textWeight), statusText(), 0.0f,
@@ -271,7 +221,7 @@ juce::Rectangle<int> DeviceSettings::statusArea() const {
         static_cast<int>(std::ceil(glyphs.getBoundingBox(0, -1, true).getHeight()));
     const int padding = statusNeedsAction() ? 2 * grid.spacing.at(1) : 0;
     const int height = std::max(grid.textControlHeight, textHeight + padding);
-    return bottom.withTrimmedTop(bottom.getHeight() - height);
+    return bottom.withHeight(height);
 }
 
 void DeviceSettings::resized() {
@@ -292,33 +242,6 @@ void DeviceSettings::resized() {
                                grid.textControlHeight);
         top += grid.textControlHeight + grid.spacing.at(1);
     }
-
-    // The group labels take the first row of the channel area.
-    channelView.setBounds(
-        channelArea().withTrimmedTop(grid.textControlHeight + grid.spacing.at(1)));
-    const int width = channelView.getMaximumVisibleWidth();
-    const int columnWidth = channelColumnWidth();
-    const int switchHeight = grid.stateControlHeight;
-    const int pitch = switchHeight + grid.spacing.at(0);
-    const auto place = [&](std::vector<std::unique_ptr<juce::ToggleButton>>& switches, int left) {
-        for (std::size_t channel = 0; channel < switches.size(); ++channel)
-            switches[channel]->setBounds(left, static_cast<int>(channel) * pitch, columnWidth,
-                                         switchHeight);
-    };
-    place(inputSwitches, 0);
-    place(outputSwitches, width - columnWidth);
-    const auto numRows = static_cast<int>(std::max(inputSwitches.size(), outputSwitches.size()));
-    channels.setSize(width, numRows * pitch);
-}
-
-void DeviceSettings::drawGroupLabel(juce::Graphics& g, const juce::String& text,
-                                    juce::Rectangle<int> area) const {
-    const ThemeType& type = theme->type;
-    g.setColour(theme->colours.secondaryText);
-    g.setFont(font(type.labelSize, type.labelWeight).withExtraKerningFactor(type.labelSpacing));
-    g.drawText(text.toUpperCase(), area, juce::Justification::centredLeft, true);
-    g.setColour(theme->colours.line);
-    g.fillRect(area.removeFromBottom(static_cast<int>(theme->grid.lineWidth)));
 }
 
 void DeviceSettings::paint(juce::Graphics& g) {
@@ -333,31 +256,10 @@ void DeviceSettings::paint(juce::Graphics& g) {
                    juce::Justification::centredLeft, true);
     }
 
-    const juce::Rectangle<int> labels = channelArea()
-                                            .removeFromTop(grid.textControlHeight)
-                                            .withWidth(channelView.getMaximumVisibleWidth());
-    const int columnWidth = channelColumnWidth();
-    const std::array<juce::Rectangle<int>, 2> columns{
-        labels.withWidth(columnWidth), labels.withLeft(labels.getRight() - columnWidth)};
-    const std::array<std::pair<const char*, const char*>, 2> groups{
-        {{"settings.inputs", "settings.noChannels"}, {"settings.outputs", "settings.noChannels"}}};
-    const std::array<bool, 2> empty{inputSwitches.empty(), outputSwitches.empty()};
-    for (std::size_t group = 0; group < groups.size(); ++group) {
-        const juce::Rectangle<int> label = columns.at(group);
-        drawGroupLabel(g, language->text(groups.at(group).first), label);
-        if (empty.at(group)) {
-            g.setColour(theme->colours.secondaryText);
-            g.setFont(bodyFont);
-            g.drawText(language->text(groups.at(group).second),
-                       label.withY(channelView.getY()).withHeight(grid.stateControlHeight),
-                       juce::Justification::centredLeft, true);
-        }
-    }
-
     drawStatus(g);
 }
 
-void DeviceSettings::drawStatus(juce::Graphics& g) const {
+void DeviceSettings::drawStatus(juce::Graphics& g) {
     const ThemeColours& colours = theme->colours;
     const juce::Rectangle<int> area = statusArea();
     const juce::Rectangle<int> textArea = statusTextArea(area);

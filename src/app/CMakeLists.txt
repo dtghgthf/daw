@@ -5,6 +5,7 @@ add_library(daw_app STATIC
     Actions.cpp
     AudioDevice.cpp
     AudioEngine.cpp
+    ChannelSettings.cpp
     ConfigFile.cpp
     ControlsConfig.cpp
     DeviceCallback.cpp
@@ -20,8 +21,10 @@ add_library(daw_app STATIC
     MixerConfig.cpp
     RoutingMatrix.cpp
     SettingsWindow.cpp
+    ShortcutSettings.cpp
     Theme.cpp
     ThemeLook.cpp
+    ThemeSettings.cpp
     Typefaces.cpp)
 
 target_link_libraries(daw_app PUBLIC daw_engine daw_juce PRIVATE daw_warnings)

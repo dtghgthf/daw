@@ -15,8 +15,10 @@ add_executable(daw_tests
     app/MeterBallisticsTests.cpp
     app/MixerConfigTests.cpp
     app/MixerTests.cpp
+    app/ShortcutSettingsTests.cpp
     app/TestDevice.cpp
     app/ThemeLookTests.cpp
+    app/ThemeSettingsTests.cpp
     app/ThemeTests.cpp
     app/TypefacesTests.cpp
     engine/ChannelStripTests.cpp

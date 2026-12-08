@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "app/AudioEngine.h"
+#include "app/ChannelSettings.h"
 #include "app/ConfigFile.h"
 #include "app/DeviceSettings.h"
 #include "app/EngineConfig.h"
@@ -51,8 +52,8 @@ juce::StringArray items(const juce::ComboBox& box) {
     return texts;
 }
 
-// The device settings of an engine with a test device type, opened on its default device. The
-// interface has 4 inputs and 4 outputs, the speakers 2 outputs.
+// The device and channel settings of an engine with a test device type, opened on its default
+// device. The interface has 4 inputs and 4 outputs, the speakers 2 outputs.
 class TestSettings {
 public:
     TestSettings() {
@@ -70,9 +71,12 @@ public:
         REQUIRE(audioEngine->openDefaultDevice() == DeviceStatus::open);
         settings = std::make_unique<DeviceSettings>(*audioEngine, language, theme);
         settings->setSize(560, 640);
+        channelSettings = std::make_unique<ChannelSettings>(*audioEngine, language, theme);
+        channelSettings->setSize(560, 640);
     }
 
     [[nodiscard]] DeviceSettings& view() const { return *settings; }
+    [[nodiscard]] ChannelSettings& channels() const { return *channelSettings; }
     [[nodiscard]] AudioEngine& engine() const { return *audioEngine; }
     [[nodiscard]] TestDevice& device() const {
         REQUIRE(testType->device() != nullptr);
@@ -88,6 +92,7 @@ private:
     TestDeviceType* testType = nullptr;
     std::unique_ptr<AudioEngine> audioEngine;
     std::unique_ptr<DeviceSettings> settings;
+    std::unique_ptr<ChannelSettings> channelSettings;
 };
 
 } // namespace
@@ -115,20 +120,20 @@ TEST_CASE("The device settings offer the sample rates and block sizes of the dev
     CHECK(blockSize.getText() == withUnit("256", "samples") + " (" + withUnit("5.3", "ms") + ")");
 }
 
-TEST_CASE("The device settings have a switch for every channel", "[app][settings]") {
+TEST_CASE("The channel settings have a switch for every channel", "[app][settings]") {
     const TestSettings test;
     for (int channel = 0; channel < 4; ++channel) {
         const auto& inputSwitch =
-            find<juce::ToggleButton>(test.view(), "input." + juce::String(channel));
+            find<juce::ToggleButton>(test.channels(), "input." + juce::String(channel));
         CHECK(inputSwitch.getButtonText() == "In " + juce::String(channel + 1));
         CHECK(inputSwitch.getToggleState());
     }
-    CHECK(findById(test.view(), "input.4") == nullptr);
+    CHECK(findById(test.channels(), "input.4") == nullptr);
 }
 
-TEST_CASE("A channel switched off in the device settings reaches the device", "[app][settings]") {
+TEST_CASE("A channel switched off in the channel settings reaches the device", "[app][settings]") {
     const TestSettings test;
-    auto& inputSwitch = find<juce::ToggleButton>(test.view(), "input.1");
+    auto& inputSwitch = find<juce::ToggleButton>(test.channels(), "input.1");
     // As a click does: the state changes, then the button reports the click.
     inputSwitch.setToggleState(false, juce::dontSendNotification);
     inputSwitch.onClick();
@@ -136,7 +141,7 @@ TEST_CASE("A channel switched off in the device settings reaches the device", "[
     CHECK(!test.device().getActiveInputChannels()[1]);
     CHECK(test.device().getActiveInputChannels()[0]);
     test.deliverChanges();
-    CHECK(!find<juce::ToggleButton>(test.view(), "input.1").getToggleState());
+    CHECK(!find<juce::ToggleButton>(test.channels(), "input.1").getToggleState());
 }
 
 TEST_CASE("Another output device chosen in the device settings opens with the same input",
@@ -151,8 +156,8 @@ TEST_CASE("Another output device chosen in the device settings opens with the sa
     CHECK(test.engine().devices().status() == DeviceStatus::open);
     test.deliverChanges();
     CHECK(find<juce::ComboBox>(test.view(), "output").getText() == "Speakers");
-    CHECK(findById(test.view(), "output.1") != nullptr);
-    CHECK(findById(test.view(), "output.2") == nullptr);
+    CHECK(findById(test.channels(), "output.1") != nullptr);
+    CHECK(findById(test.channels(), "output.2") == nullptr);
 }
 
 } // namespace daw::test

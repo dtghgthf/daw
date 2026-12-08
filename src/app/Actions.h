@@ -17,10 +17,13 @@ namespace daw {
 // JUCE's ApplicationCommandManager.
 enum class Action : juce::CommandID {
     appSettings = 1,
+    viewRouting,
+    viewTheme,
 };
 
 // The name of an action is its key in the shortcuts config files and, after "action.", in the
-// language file.
+// language file. The part before the dot is its group, whose name the language file holds after
+// "actionGroup.".
 struct NamedAction {
     Action action;
     std::string_view name;
@@ -28,6 +31,8 @@ struct NamedAction {
 
 inline constexpr std::array namedActions{
     NamedAction{.action = Action::appSettings, .name = "app.settings"},
+    NamedAction{.action = Action::viewRouting, .name = "view.routing"},
+    NamedAction{.action = Action::viewTheme, .name = "view.theme"},
 };
 
 // The settings of a shortcuts config file: the key of each action that has one.
