@@ -123,14 +123,167 @@ principles and don't copy its appearance:
 - Controls are drawn simply and consistently: dials as arcs, flat faders, rectangular buttons, in
   a few fixed sizes on one grid.
 - Grouping comes from alignment and spacing, not from boxes and borders around everything.
-- Every colour, size and the typeface come from theme config files. The shipped default theme
-  follows this guide.
+- Every colour, size and typeface comes from theme config files. The default theme follows this
+  guide; another shipped theme departs from it only where its description under Shipped themes
+  says why.
 
-The typeface and the default colours are chosen in a design step of their own, before the user
-interface grows beyond the development build. Until then the development build uses JUCE's
-default look with colours from `config/themes/default.json`: the background of windows and menus
-is #1A2FBF, with JUCE's white text on it (9.5:1), and the accent colour is #FFFFFF, with black
-text and marks on it (21:1).
+The design below was chosen in rounds of mockups in December 2026. Until the user interface
+is built from it, the development build uses JUCE's default look with colours from
+`config/themes/default.json`: the background of windows and menus is #1A2FBF, with JUCE's white
+text on it (9.5:1), and the accent colour is #FFFFFF, with black text and marks on it (21:1).
+
+### Type
+
+- Space Grotesk for names, headings, menus, dialogs and control labels. Necto Mono for every
+  value: levels, pan, tempo, time, bars, frequencies and the numbers in a progress message. Both
+  are under the SIL Open Font License and ship with the application.
+- Space Grotesk is a typeface generated designs keep choosing (see Patterns to avoid). The owner
+  keeps it for its licence, and because Necto Mono for values and the Console theme give the pair
+  a look of its own.
+- Sizes: 10, 11, 13, 16, 24 and 48 px. Running text is 13, dense lists and mixer values 11,
+  control labels 10, headings 16, view titles and transport readouts 24, large readouts 48.
+- Space Grotesk weights: Regular (400) for text, Medium (500) for control and button labels,
+  SemiBold (600) for headings and bus names. Necto Mono has one weight.
+- Short control labels next to a control ("PAN", "WIDTH") are drawn in uppercase with 6 %
+  letter-spacing. The language file keeps them in sentence case.
+
+### Colour
+
+- Every theme defines the same roles: background, panel, menu, three line strengths, hover, text,
+  secondary text, selection, the states mute, solo, arm, record and clipping, invalid input, three
+  meter colours, the colours of a message and the text on clips. The values of the shipped themes
+  are under Shipped themes.
+- The selection colours mark what is chosen or comes next: the name area of the selected track,
+  a selected item in a list, the menu item under the pointer, the main action of a view and the
+  band that says the faders set sends.
+- An active mute, the button "On faders" while it is on and a message that needs an action are
+  inverted: the surface takes the text colour and the text takes the surface colour. They stand
+  out without another colour.
+- Controls keep their own surface: the background colour, the selection surface for the main
+  action, or their state colour when on. A selected or hovered row changes only the space around
+  them. A control under the pointer shows it with a 2 px outline inside its edge instead of the
+  hover colour: in the strong line colour, on a selection surface in the selection text colour,
+  and in its state's text or symbol colour when on. Their states and contrasts stay the same
+  everywhere.
+- Red is never text. It appears as a fill or a symbol (record), as an outline (arm, invalid input)
+  or as a small square marker in a message.
+- Meters are stepped, without gradients: the low colour up to −6 dBFS, the high colour up to
+  0 dBFS, the clipping colour above. The peak segment holds for 1.5 s, the level falls at about
+  48 dB per second, and the clipping indicator stays on until it is clicked.
+- Track colours are the same twelve in every shipped theme, each with dark text (#0B0B0B) on it at
+  8:1 or more: #FF8F7A, #FFB066, #FFDD66, #C8E86A, #7FDF9C, #66D9D2, #7CC2FF, #A8B2FF, #C9A0FF,
+  #F59AD6, #D6D3CC, #B9A58A. They fill clips and mark a track with a stripe in its header and at
+  the top of its channel strip. They never colour a whole view.
+- White is tinted: #F4F5FF.
+
+### Grid and shapes
+
+- The base unit is 4 px. Spacing comes from 4, 8, 12, 16, 24 and 32 px.
+- Controls are 16 px high in track headers and channel strips, 20 px for other state buttons, and
+  24 px for text buttons, fields and the transport.
+- Corners: 0 for surfaces, meters and faders; 2 px for buttons, clips and fields.
+- Separators and outlines are 1 px unless this guide says otherwise. Keyboard focus is a 1 px
+  outline in the strong line colour, 2 px away from the control; on a selection surface it takes
+  the selection text colour.
+
+### Controls
+
+- Fader: a 2 px track with a 2 px line as the cap, 28 px across. The taper follows a mixing desk:
+  0 dB at three quarters of the travel, +6 dB at the top. Double-click sets 0 dB; Shift moves in
+  finer steps.
+- Dial: an arc over 270° with a 2 px stroke and a pointer line, 20, 24 or 32 px across. Values with
+  a centre, such as pan, fill from the top; all others from the lower left. Dragging up or down
+  changes the value; double-click sets the default.
+- Buttons and fields have an outline in the strong line colour, the only line strength that
+  reaches 3:1; quiet buttons have none. Mute, solo and arm carry a letter; record, play and stop a
+  symbol. Text buttons come in three kinds: the main action (at most one per view), a normal one
+  with an outline and a quiet one.
+- Track header: the track colour as a 3 px stripe over the full height, then name, input and
+  level, then mute, solo and arm. It is 40 px high in the arrangement. A muted track shows its name
+  in the secondary text colour while it isn't selected. Bus names are SemiBold.
+- Clip: filled with the track colour, with its name and its content (waveform or notes) in the
+  dark clip text colour. A selected clip has a 2 px outline 1 px away from it; a muted clip shows
+  only an outline, its name and its content in the secondary text colour.
+- Channel strip: 68 px wide. From the top: colour, name, input and destination, three insert slots
+  (empty ones stay as a faint line so that strips line up), sends, the button "On faders" (track
+  strips keep its space free), pan, fader with stereo meter, value, mute, solo and, on track
+  strips, arm. The master strip is 96 px wide, has no sends and stays at the right edge while the
+  channels scroll.
+- Sends: a 20 px row "Sends" with the number of sends above −∞ folds out one 28 px row per bus,
+  with the bus name in the secondary text colour, the value and a line for the level that
+  follows the fader's taper. Dragging to the right raises the level; Shift moves in finer steps;
+  double-click sets 0 dB. A bus the strip doesn't send to shows −∞ in the secondary text colour. A
+  bus strip leaves its own row empty, and a row whose bus feeds this strip, directly or through
+  others, can't be raised. While one strip is open, every strip keeps the space free so that the
+  faders stay at one height. Alt-click on a row "Sends" opens the sends of all strips, or closes
+  them all if any is open.
+- Sends on faders: the button "On faders" of a bus makes the faders of every strip that can send
+  to that bus set the sends to it; the other strips, the bus itself included, keep their own
+  level. The button stays inverted while it is on. A band in the selection colours above the
+  mixer names the bus and offers the way back, with its button drawn in the selection text
+  colour. Below each switched fader the strip's own level stays visible in the secondary text
+  colour.
+- Routing matrix: sources in rows, destinations in columns, both grouped. Cells are 24 px, and a
+  connection is a filled 8 px square in the text colour. Row headers are 180 px wide, column
+  headers 120 px high with the names reading upwards. The row and the column under the pointer are
+  highlighted.
+- Menu: on the menu colour with an outline in the strong line colour, without shadow. The chosen
+  option carries a small square.
+- Plugin chain: per plugin its name, preset, an on switch, an Edit button that opens the plugin's
+  own editor in a window of its own, and the parameters the plugin reports, as dials.
+
+### States
+
+- Empty: says what is missing and offers the next step as a button ("Add track").
+- Loading: shows progress in real numbers and the item being worked on ("34 of 212, now: …"),
+  never a spinner.
+- Error: says what happened, what was kept and what the user can do.
+
+### Motion
+
+Transitions between states use the curve "snap", cubic-bezier(0.2, 0, 0, 1): 80 ms for small
+changes such as hover, 150 ms for larger ones. One curve is enough because every transition so
+far changes a state in place and lasts at most 150 ms; at that length a second curve can't be told
+apart. A transition that moves something across the screen, such as a panel sliding in, gets a
+curve of its own.
+
+"snap" is the standard easing of Material Design 3, the default of Android's Material Components,
+and so an exception to Patterns to avoid. The owner compared it in December 2026 with three curves
+of our own (one with an immediate start, one with a hard stop, one in three steps) and kept it,
+because of the four it felt the most direct and settled most cleanly.
+
+### Icons
+
+Icons come from Lucide (ISC licence) with a stroke width of 2 px on Lucide's 24 px grid, scaled
+with the icon. The owner chose it for its licence, its single stroke width and a set large enough
+for later views.
+
+### Shipped themes
+
+Neutral dark is the default theme. Console ships beside it.
+
+| Role | Neutral dark | Console |
+|---|---|---|
+| Background | #16171B | #1A2FBF |
+| Panel | #1B1C21 | #1A2FBF |
+| Menu | #23252C | #1A2FBF |
+| Line: faint, normal, strong | #212329, #2C2F37, #ECEDEF | #F4F5FF at 10 %, 25 %, 100 % |
+| Hover | #262931 | #F4F5FF at 6 % |
+| Text, secondary text | #ECEDEF, #A3A7B1 | #F4F5FF, #B8BFEA |
+| Selection: surface, text | #1A2FBF, #F4F5FF | #F4F5FF, #1A2FBF |
+| Mute on: surface, text | #ECEDEF, #16171B | #F4F5FF, #1A2FBF |
+| Solo on: surface, text | #FFD23F, #16171B | #FFD23F, #0F1C78 |
+| Record on: surface, symbol | #D92D24, #F4F5FF | #F4F5FF, #D92D24 |
+| Arm, clipping, invalid input | #FF5A4E | #FF5A4E |
+| Meter: low, high, off | #5CE08A, #FFD23F, #2C2F37 | #F4F5FF, #FFD23F, #F4F5FF at 16 % |
+| Message: surface, text, marker | #ECEDEF, #16171B, #D92D24 | #F4F5FF, #1A2FBF, #D92D24 |
+| Text on clips | #0B0B0B | #0B0B0B |
+
+Console departs from Direction: every surface is the owner's blue #1A2FBF instead of a neutral
+tone. Structure comes from tinted white lines, and the selection is white instead of a second
+accent colour. Record on is white with a red symbol, because a red fill on the blue reaches only
+2:1. Its lowest contrasts are 4.7:1 for secondary text on a hovered row and 3.1:1 for the arm
+outline, which as an outline needs 3:1.
 
 ### Patterns to avoid
 
@@ -142,7 +295,7 @@ text and marks on it (21:1).
 - The same large corner radius on everything. Corners are square or slightly rounded, consistent
   per element type.
 - Cards and frames around every group.
-- Emoji as icons, mixed icon styles. Icons come from one set with one stroke weight, and appear
+- Emoji as icons, mixed icon styles. Icons come from one set with one stroke width, and appear
   only where a symbol is clearer than a word.
 - The next default. Avoiding one default tends to land on the next: the warm editorial look
   (cream background, high-contrast serif, terracotta accent), neon cyan on near-black (common in
@@ -152,7 +305,7 @@ text and marks on it (21:1).
   function. Uppercase with letter-spacing only for short control labels, never for running text.
 - Pure #000000 and #FFFFFF without a reason. Text and surfaces use slightly tinted tones. A theme
   that uses pure values has its reason in the document that describes it or in its commit. The
-  development theme is exempt until the design step.
+  development theme is exempt until the shipped themes replace it.
 - Everything centred. Text is left-aligned, numbers in columns right-aligned; only short single
   lines are centred.
 - The same spacing everywhere. Spacing comes from a fixed scale, and the more separate two groups
@@ -161,7 +314,7 @@ text and marks on it (21:1).
   headings, a coloured line along the left edge of a panel.
 - Decorative motion: fade-ins, pulsing, bouncing. Motion shows a change of state and lasts at
   most 150 ms. Every transition between states uses a named curve and a duration step from the
-  theme, never linear movement or one easing for everything. Motion that follows time or level,
+  theme, never linear movement or a library's default easing. Motion that follows time or level,
   such as the playhead or a meter's fall-off, moves at its true rate.
 - Meters, waveforms or spectrum displays used as decoration.
 - Mockups and demos with invented round numbers ("10,000+") or charts without real data. Example
