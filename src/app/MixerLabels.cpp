@@ -53,4 +53,14 @@ juce::String levelText(const Language& language, double decibels) {
     return (tenths < 0 ? juce::String::charToString(minusSign) : juce::String("+")) + number;
 }
 
+juce::String newBusName(const Language& language, const juce::StringArray& names) {
+    const auto withNumber = [&language](int number) {
+        return language.text("mixer.newBus").replace("{number}", juce::String(number));
+    };
+    int number = 1;
+    while (names.contains(withNumber(number)))
+        ++number;
+    return withNumber(number);
+}
+
 } // namespace daw

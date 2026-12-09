@@ -25,6 +25,7 @@ add_library(daw_app STATIC
     MixerView.cpp
     PanDial.cpp
     RoutingMatrix.cpp
+    SendRow.cpp
     SettingsWindow.cpp
     ShortcutSettings.cpp
     StripView.cpp

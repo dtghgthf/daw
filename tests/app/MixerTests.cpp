@@ -5,10 +5,13 @@
 #include "engine/EngineLimits.h"
 #include "engine/Graph.h"
 #include "engine/GraphRenderer.h"
+#include "engine/GraphTestHelpers.h"
+#include "support/TestSignals.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -22,10 +25,14 @@ namespace {
 constexpr MixerConfig config{.trackFaderDecibels = -10.0,
                              .trackPan = 0.5,
                              .trackMuted = true,
+                             .busFaderDecibels = -4.0,
+                             .busSendTap = SendTap::preFader,
+                             .busFeedsMaster = false,
                              .masterFaderDecibels = -3.0,
                              .soloMode = SoloMode::postFader,
                              .soloLevelDecibels = -6.0,
-                             .soloBusVisible = false};
+                             .soloBusVisible = false,
+                             .busesAtRight = false};
 
 // A mixer on a graph with four hardware inputs.
 struct MixerScene {
@@ -39,17 +46,46 @@ bool inputFeeds(const MixerScene& scene, int input, const Track& track, int chan
                                    {.node = track.mix.node, .channel = channel});
 }
 
-bool feedsMaster(const MixerScene& scene, const Track& track) {
-    const MixerStrip& master = *scene.mixer.strip(masterStrip);
+// Whether both sides of the tap after the fader of source feed destination.
+bool outputFeeds(const MixerScene& scene, const MixerStrip& source, const MixerStrip& destination) {
     for (int side = 0; side < 2; ++side) {
         if (!scene.graph.isConnected(
-                {.node = track.mix.node, .channel = track.mix.strip->postFaderOutput(side)},
-                {.node = master.node, .channel = side})) {
+                {.node = source.node, .channel = source.strip->postFaderOutput(side)},
+                {.node = destination.node, .channel = side})) {
             return false;
         }
     }
     return true;
 }
+
+bool feedsMaster(const MixerScene& scene, const Track& track) {
+    return outputFeeds(scene, track.mix, *scene.mixer.strip(masterStrip));
+}
+
+// Whether any output channel of source feeds the strip, through a connection that doesn't fade
+// out.
+bool anyConnection(const MixerScene& scene, const MixerStrip& source, const MixerStrip& strip) {
+    for (int channel = 0; channel < source.strip->numOutputChannels(); ++channel) {
+        for (int side = 0; side < strip.strip->numInputChannels(); ++side) {
+            if (scene.graph.isConnected({.node = source.node, .channel = channel},
+                                        {.node = strip.node, .channel = side})) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// The level of the connection, which must exist.
+float levelOf(const MixerScene& scene, OutputChannel source, InputChannel destination) {
+    const std::optional<ConnectionId> connection = scene.graph.connectionId(source, destination);
+    REQUIRE(connection.has_value());
+    const std::optional<float> level = scene.graph.level(connection.value_or(ConnectionId{}));
+    REQUIRE(level.has_value());
+    return level.value_or(0.0f);
+}
+
+constexpr double silence = -std::numeric_limits<double>::infinity();
 
 // Whether the master's tap after the fader feeds the solo bus.
 bool soloPlaysMaster(const MixerScene& scene) {
@@ -65,6 +101,12 @@ StripId addTrack(MixerScene& scene, int firstInput, int channels) {
     return id.value_or(masterStrip);
 }
 
+const MixerStrip& busStrip(const MixerScene& scene, StripId id) {
+    const Bus* bus = scene.mixer.bus(id);
+    REQUIRE(bus != nullptr);
+    return bus->mix;
+}
+
 } // namespace
 
 // A copy would edit the same strips.
@@ -74,6 +116,7 @@ TEST_CASE("A new mixer has a master and a solo bus that plays it", "[app][mixer]
     const MixerScene scene;
 
     CHECK(scene.mixer.tracks().empty());
+    CHECK(scene.mixer.buses().empty());
     const MixerStrip& master = *scene.mixer.strip(masterStrip);
     CHECK(master.strip->numInputChannels() == 2);
     CHECK(master.faderDecibels == Catch::Approx(-3.0));
@@ -139,7 +182,7 @@ TEST_CASE("Removing a soloed track lets the solo bus play the master again", "[a
     CHECK(scene.mixer.isSoloed(id));
     CHECK(!soloPlaysMaster(scene));
 
-    scene.mixer.removeTrack(id);
+    scene.mixer.removeStrip(id);
 
     CHECK(scene.mixer.tracks().empty());
     CHECK(scene.mixer.track(id) == nullptr);
@@ -153,7 +196,7 @@ TEST_CASE("A track is renamed", "[app][mixer]") {
     MixerScene scene;
     const StripId id = addTrack(scene, 0, 1);
 
-    scene.mixer.renameTrack(id, "Vocals");
+    scene.mixer.renameStrip(id, "Vocals");
 
     CHECK(scene.mixer.track(id)->name == "Vocals");
 }
@@ -209,12 +252,265 @@ TEST_CASE("A track that turns stereo keeps its values and its solo", "[app][mixe
     CHECK(!soloPlaysMaster(scene));
 }
 
-TEST_CASE("The master and the tracks keep the values set on them", "[app][mixer]") {
+TEST_CASE("A track that turns stereo keeps its output and its sends", "[app][mixer]") {
+    MixerScene scene;
+    const StripId id = addTrack(scene, 0, 1);
+    const StripId group = scene.mixer.addBus("Drums");
+    const StripId monitor = scene.mixer.addBus("Wedge");
+    REQUIRE(scene.mixer.setOutput(id, group));
+    REQUIRE(scene.mixer.setSend(id, monitor, -6.0));
+
+    REQUIRE(scene.mixer.setInput(id, 2, 2));
+
+    const Track& track = *scene.mixer.track(id);
+    CHECK(track.mix.output == group);
+    CHECK(outputFeeds(scene, track.mix, busStrip(scene, group)));
+    CHECK(scene.mixer.sendDecibels(id, monitor) == Catch::Approx(-6.0));
+    CHECK(levelOf(scene, {.node = track.mix.node, .channel = ChannelStrip::preFaderOutput(1)},
+                  {.node = busStrip(scene, monitor).node, .channel = 1}) ==
+          Catch::Approx(juce::Decibels::decibelsToGain(-6.0f)));
+}
+
+TEST_CASE("A new bus takes the start values of the config", "[app][mixer]") {
+    MixerScene scene;
+    const StripId first = scene.mixer.addBus("Wedge");
+    const StripId second = scene.mixer.addBus("Drums");
+
+    REQUIRE(scene.mixer.buses().size() == 2);
+    CHECK(scene.mixer.buses().front().id == first);
+    CHECK(first != second);
+    CHECK(first != masterStrip);
+    const Bus& bus = *scene.mixer.bus(first);
+    CHECK(bus.name == "Wedge");
+    CHECK(bus.sendTap == SendTap::preFader);
+    CHECK(bus.mix.strip->numInputChannels() == 2);
+    CHECK(bus.mix.faderDecibels == Catch::Approx(-4.0));
+    CHECK(!bus.mix.output.has_value());
+    CHECK(!anyConnection(scene, bus.mix, *scene.mixer.strip(masterStrip)));
+    CHECK(scene.mixer.track(first) == nullptr);
+
+    SECTION("A config can let a new bus feed the master") {
+        MixerConfig feeding = config;
+        feeding.busFeedsMaster = true;
+        GraphRenderer renderer;
+        Graph graph{{.hardwareInputs = 1, .hardwareOutputs = 2, .maxBlockSize = 64}, renderer};
+        Mixer mixer{graph, loudestPanCentre, feeding};
+
+        const StripId id = mixer.addBus("Drums");
+
+        const MixerStrip& mix = mixer.bus(id)->mix;
+        CHECK(mix.output == masterStrip);
+        CHECK(graph.isConnected({.node = mix.node, .channel = mix.strip->postFaderOutput(1)},
+                                {.node = mixer.strip(masterStrip)->node, .channel = 1}));
+    }
+}
+
+TEST_CASE("A bus is renamed", "[app][mixer]") {
+    MixerScene scene;
+    const StripId id = scene.mixer.addBus("Bus 1");
+
+    scene.mixer.renameStrip(id, "Wedge");
+
+    CHECK(scene.mixer.bus(id)->name == "Wedge");
+}
+
+TEST_CASE("The output of a strip moves between the master, a bus and none", "[app][mixer]") {
+    MixerScene scene;
+    const StripId id = addTrack(scene, 0, 1);
+    const StripId group = scene.mixer.addBus("Drums");
+    const Track& track = *scene.mixer.track(id);
+    const MixerStrip& bus = busStrip(scene, group);
+
+    REQUIRE(scene.mixer.setOutput(id, group));
+    CHECK(track.mix.output == group);
+    CHECK(outputFeeds(scene, track.mix, bus));
+    CHECK(!feedsMaster(scene, track));
+
+    REQUIRE(scene.mixer.setOutput(id, std::nullopt));
+    CHECK(!track.mix.output.has_value());
+    CHECK(!anyConnection(scene, track.mix, bus));
+
+    REQUIRE(scene.mixer.setOutput(group, masterStrip));
+    CHECK(outputFeeds(scene, bus, *scene.mixer.strip(masterStrip)));
+
+    CHECK(!scene.mixer.setOutput(id, 99));
+    CHECK(!scene.mixer.setOutput(masterStrip, group));
+}
+
+namespace {
+
+// A mono and a stereo track and a bus, which sendBoth() lets them send to.
+struct SendScene : MixerScene {
+    StripId mono = addTrack(*this, 0, 1);
+    StripId stereo = addTrack(*this, 1, 2);
+    StripId bus = mixer.addBus("Wedge");
+    NodeId monoNode = mixer.track(mono)->mix.node;
+    NodeId stereoNode = mixer.track(stereo)->mix.node;
+    NodeId busNode = mixer.bus(bus)->mix.node;
+    float level = juce::Decibels::decibelsToGain(-6.0f);
+};
+
+// Both tracks send to the bus before the fader at −6 dB.
+void sendBoth(SendScene& scene) {
+    REQUIRE(scene.mixer.setSend(scene.mono, scene.bus, -6.0));
+    REQUIRE(scene.mixer.setSend(scene.stereo, scene.bus, -6.0));
+}
+
+} // namespace
+
+TEST_CASE("A send takes the tap its bus chooses at the send level", "[app][mixer]") {
+    SendScene scene;
+    sendBoth(scene);
+
+    CHECK(scene.mixer.sendDecibels(scene.mono, scene.bus) == Catch::Approx(-6.0));
+    // A mono tap before the fader feeds both sides at the pan law's centre.
+    for (int side = 0; side < 2; ++side) {
+        CHECK(levelOf(scene, {.node = scene.monoNode, .channel = ChannelStrip::preFaderOutput(0)},
+                      {.node = scene.busNode, .channel = side}) ==
+              Catch::Approx(scene.level * loudestPanCentre));
+        CHECK(levelOf(scene,
+                      {.node = scene.stereoNode, .channel = ChannelStrip::preFaderOutput(side)},
+                      {.node = scene.busNode, .channel = side}) == Catch::Approx(scene.level));
+    }
+}
+
+TEST_CASE("A changed send level keeps the connections", "[app][mixer]") {
+    SendScene scene;
+    sendBoth(scene);
+
+    REQUIRE(scene.mixer.setSend(scene.stereo, scene.bus, 0.0));
+
+    CHECK(levelOf(scene, {.node = scene.stereoNode, .channel = ChannelStrip::preFaderOutput(0)},
+                  {.node = scene.busNode, .channel = 0}) == Catch::Approx(1.0f));
+}
+
+TEST_CASE("Another tap fades every send to the bus over", "[app][mixer]") {
+    SendScene scene;
+    sendBoth(scene);
+    const MixerStrip& monoMix = scene.mixer.track(scene.mono)->mix;
+
+    scene.mixer.setSendTap(scene.bus, SendTap::postFader);
+
+    CHECK(scene.mixer.bus(scene.bus)->sendTap == SendTap::postFader);
+    CHECK(!scene.graph.isConnected(
+        {.node = scene.monoNode, .channel = ChannelStrip::preFaderOutput(0)},
+        {.node = scene.busNode, .channel = 0}));
+    for (int side = 0; side < 2; ++side) {
+        CHECK(levelOf(scene,
+                      {.node = scene.monoNode, .channel = monoMix.strip->postFaderOutput(side)},
+                      {.node = scene.busNode, .channel = side}) == Catch::Approx(scene.level));
+    }
+    CHECK(scene.mixer.sendDecibels(scene.stereo, scene.bus) == Catch::Approx(-6.0));
+}
+
+TEST_CASE("A send at minus infinity is removed", "[app][mixer]") {
+    SendScene scene;
+    sendBoth(scene);
+
+    REQUIRE(scene.mixer.setSend(scene.mono, scene.bus, silence));
+
+    CHECK(std::isinf(scene.mixer.sendDecibels(scene.mono, scene.bus)));
+    const MixerStrip& bus = busStrip(scene, scene.bus);
+    CHECK(!anyConnection(scene, scene.mixer.track(scene.mono)->mix, bus));
+    CHECK(anyConnection(scene, scene.mixer.track(scene.stereo)->mix, bus));
+}
+
+TEST_CASE("No bus can feed itself", "[app][mixer]") {
+    MixerScene scene;
+    const StripId first = scene.mixer.addBus("Drums");
+    const StripId second = scene.mixer.addBus("Wedge");
+    const StripId third = scene.mixer.addBus("In-ear");
+    REQUIRE(scene.mixer.setOutput(first, second));
+    REQUIRE(scene.mixer.setSend(second, third, 0.0));
+
+    CHECK(!scene.mixer.canFeed(first, first));
+    CHECK(!scene.mixer.canFeed(third, first));
+    CHECK(!scene.mixer.setSend(third, first, 0.0));
+    CHECK(!scene.mixer.setOutput(third, first));
+    CHECK(!scene.mixer.setSend(first, first, 0.0));
+    CHECK(scene.mixer.canFeed(first, third));
+    CHECK(scene.mixer.canFeed(third, masterStrip));
+    CHECK(!scene.mixer.canFeed(masterStrip, first));
+    CHECK(std::isinf(scene.mixer.sendDecibels(third, first)));
+
+    SECTION("A send that fades out counts until it is removed") {
+        REQUIRE(scene.mixer.setSend(second, third, silence));
+        CHECK(!scene.mixer.canFeed(third, first));
+
+        constexpr std::array blockSizes{64};
+        renderInBlocks(scene.renderer, makeTestSignal(4, 64), 2, blockSizes);
+        scene.graph.removeFadedOut();
+        CHECK(scene.mixer.canFeed(third, first));
+        CHECK(scene.mixer.setSend(third, first, 0.0));
+    }
+}
+
+TEST_CASE("A strip reaches a bus either through its output or through a send", "[app][mixer]") {
+    MixerScene scene;
+    const StripId track = addTrack(scene, 0, 1);
+    const StripId bus = scene.mixer.addBus("Wedge");
+    const StripId other = scene.mixer.addBus("In-ear");
+
+    SECTION("No send to the strip's output") {
+        REQUIRE(scene.mixer.setOutput(track, bus));
+
+        CHECK(!scene.mixer.canFeed(track, bus));
+        CHECK(!scene.mixer.setSend(track, bus, -20.0));
+        CHECK(std::isinf(scene.mixer.sendDecibels(track, bus)));
+        CHECK(outputFeeds(scene, scene.mixer.track(track)->mix, busStrip(scene, bus)));
+    }
+    SECTION("No output to a bus the strip sends to") {
+        REQUIRE(scene.mixer.setSend(track, bus, -20.0));
+
+        CHECK(!scene.mixer.canFeed(track, bus));
+        CHECK(!scene.mixer.setOutput(track, bus));
+        CHECK(scene.mixer.track(track)->mix.output == masterStrip);
+        CHECK(scene.mixer.sendDecibels(track, bus) == Catch::Approx(-20.0));
+    }
+    CHECK(scene.mixer.canFeed(track, other));
+}
+
+TEST_CASE("Removing a bus lets the strips that fed it feed the master", "[app][mixer]") {
+    MixerScene scene;
+    const StripId id = addTrack(scene, 0, 1);
+    const StripId group = scene.mixer.addBus("Drums");
+    const StripId monitor = scene.mixer.addBus("Wedge");
+    REQUIRE(scene.mixer.setOutput(id, group));
+    REQUIRE(scene.mixer.setOutput(group, masterStrip));
+    REQUIRE(scene.mixer.setSend(id, monitor, 0.0));
+    REQUIRE(scene.mixer.setSend(group, monitor, 0.0));
+    scene.mixer.setSoloed(monitor, true);
+
+    scene.mixer.removeStrip(monitor);
+    scene.mixer.removeStrip(group);
+
+    CHECK(scene.mixer.buses().empty());
+    CHECK(!scene.mixer.hasSolo());
+    const Track& track = *scene.mixer.track(id);
+    CHECK(track.mix.output == masterStrip);
+    CHECK(track.mix.sendDecibels.empty());
+    CHECK(feedsMaster(scene, track));
+}
+
+TEST_CASE("Buses can be soloed, the master can't", "[app][mixer]") {
+    MixerScene scene;
+    const StripId id = scene.mixer.addBus("Wedge");
+
+    scene.mixer.setSoloed(id, true);
+    scene.mixer.setSoloed(masterStrip, true);
+
+    CHECK(scene.mixer.isSoloed(id));
+    CHECK(!scene.mixer.isSoloed(masterStrip));
+    CHECK(!soloPlaysMaster(scene));
+}
+
+TEST_CASE("The master, the tracks and the buses keep the values set on them", "[app][mixer]") {
     MixerScene scene;
     const StripId id = addTrack(scene, 0, 1);
     StripId strip = id;
 
     SECTION("A track") { strip = id; }
+    SECTION("A bus") { strip = scene.mixer.addBus("Wedge"); }
     SECTION("The master") { strip = masterStrip; }
 
     scene.mixer.setFader(strip, -std::numeric_limits<double>::infinity());
@@ -252,13 +548,18 @@ TEST_CASE("The solo level is the fader of the solo bus", "[app][mixer]") {
     CHECK(scene.mixer.soloLevelDecibels() == Catch::Approx(-12.0));
 }
 
-TEST_CASE("The master and the solo bus offer both sides after the fader", "[app][mixer]") {
+TEST_CASE("The master, the buses and the solo bus offer both sides after the fader",
+          "[app][mixer]") {
     MixerScene scene;
     const MixerStrip& master = *scene.mixer.strip(masterStrip);
+    const StripId id = scene.mixer.addBus("Wedge");
+    const MixerStrip& bus = busStrip(scene, id);
 
     for (int side = 0; side < 2; ++side) {
         CHECK(scene.mixer.masterOutput(side) ==
               OutputChannel{.node = master.node, .channel = master.strip->postFaderOutput(side)});
+        CHECK(scene.mixer.busOutput(id, side) ==
+              OutputChannel{.node = bus.node, .channel = bus.strip->postFaderOutput(side)});
         CHECK(scene.mixer.soloOutput(side) ==
               OutputChannel{.node = scene.mixer.soloNode(),
                             .channel = scene.mixer.soloStrip().postFaderOutput(side)});

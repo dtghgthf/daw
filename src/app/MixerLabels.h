@@ -24,6 +24,9 @@ namespace daw {
 // From −1 (left) to 1 (right) in hundredths: "L35", "C" or "R25".
 [[nodiscard]] juce::String panText(const Language& language, double pan);
 
+// The name of a new bus, "Bus 1", with the lowest number that none of names has.
+[[nodiscard]] juce::String newBusName(const Language& language, const juce::StringArray& names);
+
 // A fader level with one decimal and its sign, such as "−4.5" or "+3.0"; minus infinity is "−∞".
 [[nodiscard]] juce::String levelText(const Language& language, double decibels);
 

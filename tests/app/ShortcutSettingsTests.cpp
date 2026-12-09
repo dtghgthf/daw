@@ -38,21 +38,25 @@ std::vector<ShortcutGroup> groupsWithSettingsKey() {
 TEST_CASE("The shortcut settings list every action by group", "[app][settings]") {
     const std::vector<ShortcutGroup> groups = groupsWithSettingsKey();
 
-    REQUIRE(groups.size() == 4);
+    REQUIRE(groups.size() == 6);
     CHECK(groups[0].name == "Application");
     CHECK(groups[0].shortcuts.size() == 1);
     CHECK(groups[1].name == "View");
     CHECK(groups[1].shortcuts.size() == 2);
     CHECK(groups[2].name == "Track");
-    CHECK(groups[2].shortcuts.size() == 3);
-    CHECK(groups[3].name == "Mixer");
+    CHECK(groups[2].shortcuts.size() == 1);
+    CHECK(groups[3].name == "Bus");
     CHECK(groups[3].shortcuts.size() == 1);
+    CHECK(groups[4].name == "Track or bus");
+    CHECK(groups[4].shortcuts.size() == 2);
+    CHECK(groups[5].name == "Mixer");
+    CHECK(groups[5].shortcuts.size() == 2);
 }
 
 TEST_CASE("The shortcut settings show each action's key or that it has none", "[app][settings]") {
     const std::vector<ShortcutGroup> groups = groupsWithSettingsKey();
 
-    REQUIRE(groups.size() == 4);
+    REQUIRE(groups.size() == 6);
     REQUIRE(!groups[0].shortcuts.empty());
     CHECK(groups[0].shortcuts[0].action == "Settings" + juce::String::charToString(0x2026));
     CHECK(groups[0].shortcuts[0].assigned);

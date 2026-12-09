@@ -20,9 +20,11 @@ enum class Action : juce::CommandID {
     viewRouting,
     viewTheme,
     trackAdd,
-    trackRename,
-    trackDelete,
+    busAdd,
+    stripRename,
+    stripDelete,
     mixerShowSoloBus,
+    mixerFixBuses,
 };
 
 // The name of an action is its key in the shortcuts config files and, after "action.", in the
@@ -38,9 +40,11 @@ inline constexpr std::array namedActions{
     NamedAction{.action = Action::viewRouting, .name = "view.routing"},
     NamedAction{.action = Action::viewTheme, .name = "view.theme"},
     NamedAction{.action = Action::trackAdd, .name = "track.add"},
-    NamedAction{.action = Action::trackRename, .name = "track.rename"},
-    NamedAction{.action = Action::trackDelete, .name = "track.delete"},
+    NamedAction{.action = Action::busAdd, .name = "bus.add"},
+    NamedAction{.action = Action::stripRename, .name = "strip.rename"},
+    NamedAction{.action = Action::stripDelete, .name = "strip.delete"},
     NamedAction{.action = Action::mixerShowSoloBus, .name = "mixer.showSoloBus"},
+    NamedAction{.action = Action::mixerFixBuses, .name = "mixer.fixBuses"},
 };
 
 // The settings of a shortcuts config file: the key of each action that has one.
@@ -48,11 +52,13 @@ struct ShortcutsConfig {
     std::map<Action, juce::KeyPress> keys;
 };
 
-inline constexpr int newestShortcutsConfigVersion = 1;
+inline constexpr int newestShortcutsConfigVersion = 2;
 
 // A key is written as JUCE describes it on macOS: any of the modifiers "ctrl", "shift", "option"
 // and "command", each followed by " + ", then one character or a key name such as "backspace" or
-// "F5". Two actions can't share a key. On error the settings stay as they were.
+// "F5". Two actions can't share a key. Version 2 renamed "track.rename" and "track.delete" to
+// "strip.rename" and "strip.delete"; a version 1 file is read with the new names. On error the
+// settings stay as they were.
 [[nodiscard]] ConfigError loadShortcutsConfig(const juce::File& file, ShortcutsConfig& config);
 
 // The name, menu text and key of an action, for a command target's getCommandInfo().

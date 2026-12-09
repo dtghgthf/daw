@@ -19,7 +19,7 @@ constexpr int initialHeight = 700;
 MainWindow::MainWindow(const juce::String& title, AudioEngine& engine, Mixer& mixer,
                        const Language& language, const Theme& theme, const ControlsConfig& controls,
                        const Icons& icons, const ShortcutsConfig& shortcuts,
-                       juce::ApplicationCommandManager& commands, bool showSoloBus)
+                       juce::ApplicationCommandManager& commands, bool showSoloBus, bool fixBuses)
     : juce::DocumentWindow(title,
                            juce::LookAndFeel::getDefaultLookAndFeel().findColour(
                                juce::ResizableWindow::backgroundColourId),
@@ -27,7 +27,7 @@ MainWindow::MainWindow(const juce::String& title, AudioEngine& engine, Mixer& mi
       currentTheme(&theme) {
     setUsingNativeTitleBar(true);
     auto view = std::make_unique<MixerView>(engine, mixer, language, theme, controls, icons,
-                                            shortcuts, commands, showSoloBus);
+                                            shortcuts, commands, showSoloBus, fixBuses);
     commands.registerAllCommandsForTarget(view.get());
     view->setSize(initialWidth, initialHeight);
     // setContentOwned takes ownership.

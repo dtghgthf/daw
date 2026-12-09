@@ -17,7 +17,7 @@ juce::File shippedConfig() { return {DAW_CONFIG_DIRECTORY}; }
 
 ConfigError loadText(ShortcutsConfig& config, const juce::String& shortcuts) {
     const juce::TemporaryFile file(".json");
-    REQUIRE(file.getFile().replaceWithText(R"({ "version": 1, "shortcuts": )" + shortcuts + " }"));
+    REQUIRE(file.getFile().replaceWithText(R"({ "version": 2, "shortcuts": )" + shortcuts + " }"));
     return loadShortcutsConfig(file.getFile(), config);
 }
 
@@ -29,7 +29,7 @@ ShortcutsConfig settingsOnKey(const juce::KeyPress& key) {
 
 } // namespace
 
-TEST_CASE("The shipped shortcuts open the settings with Cmd+, and delete a track with Backspace",
+TEST_CASE("The shipped shortcuts open the settings with Cmd+, and delete a strip with Backspace",
           "[app][actions]") {
     ShortcutsConfig config;
     REQUIRE(loadShortcutsConfig(shippedConfig().getChildFile("shortcuts/default.json"), config)
@@ -38,7 +38,19 @@ TEST_CASE("The shipped shortcuts open the settings with Cmd+, and delete a track
     REQUIRE(config.keys.size() == 2);
     CHECK(config.keys[Action::appSettings] ==
           juce::KeyPress(',', juce::ModifierKeys::commandModifier, 0));
-    CHECK(config.keys[Action::trackDelete] == juce::KeyPress(juce::KeyPress::backspaceKey));
+    CHECK(config.keys[Action::stripDelete] == juce::KeyPress(juce::KeyPress::backspaceKey));
+}
+
+TEST_CASE("A version 1 shortcuts config file is read with the new action names", "[app][actions]") {
+    ShortcutsConfig config;
+    const juce::TemporaryFile file(".json");
+    REQUIRE(file.getFile().replaceWithText(
+        R"({ "version": 1, "shortcuts": { "track.rename": "F2", "track.delete": "backspace" } })"));
+
+    REQUIRE(loadShortcutsConfig(file.getFile(), config).problem == ConfigProblem::none);
+
+    CHECK(config.keys[Action::stripRename] == juce::KeyPress(juce::KeyPress::F2Key));
+    CHECK(config.keys[Action::stripDelete] == juce::KeyPress(juce::KeyPress::backspaceKey));
 }
 
 TEST_CASE("A shortcuts config file reads keys as JUCE describes them", "[app][actions]") {

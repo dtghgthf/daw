@@ -17,10 +17,10 @@ namespace daw {
 
 // A grid with one switch per pair of source (row) and hardware output (column), drawn as in
 // docs/style-guide.md, section Controls. The sources come in two groups: the mixer, with the left
-// and right side of the master and the solo bus, then the hardware inputs. A click connects or
-// disconnects the pair at once; a connection carries a square mark. The row and the column under
-// the pointer are highlighted, and the tooltip of a cell names both channels and the level of the
-// connection. A right-click on a connected cell opens a fader for its level.
+// and right side of the master, every bus and the solo bus, then the hardware inputs. A click
+// connects or disconnects the pair at once; a connection carries a square mark. The row and the
+// column under the pointer are highlighted, and the tooltip of a cell names both channels and the
+// level of the connection. A right-click on a connected cell opens a fader for its level.
 class RoutingMatrix final : public juce::Component,
                             public juce::TooltipClient,
                             private juce::ChangeListener {

@@ -29,10 +29,14 @@ RoutingMatrix::RoutingMatrix(AudioEngine& audioEngine, const Mixer& mixerStrips,
     : engine(&audioEngine), mixer(&mixerStrips), language(&texts), theme(&look),
       faderBehaviour(&fader) {
     engine->deviceChanges().addChangeListener(this);
+    mixer->busChanges().addChangeListener(this);
     updateLayout();
 }
 
-RoutingMatrix::~RoutingMatrix() { engine->deviceChanges().removeChangeListener(this); }
+RoutingMatrix::~RoutingMatrix() {
+    mixer->busChanges().removeChangeListener(this);
+    engine->deviceChanges().removeChangeListener(this);
+}
 
 void RoutingMatrix::updateLayout() {
     fillGroups();
@@ -52,6 +56,15 @@ void RoutingMatrix::fillGroups() {
         mixerGroup.rows.push_back(
             {.name = language->text(juce::String("routing.master") + sideName),
              .source = mixer->masterOutput(side)});
+    }
+    for (const Bus& bus : mixer->buses()) {
+        for (int side = 0; side < 2; ++side) {
+            const char* const sideName = side == 0 ? "Left" : "Right";
+            mixerGroup.rows.push_back(
+                {.name = language->text(juce::String("routing.bus") + sideName)
+                             .replace("{name}", bus.name),
+                 .source = mixer->busOutput(bus.id, side)});
+        }
     }
     for (int side = 0; side < 2; ++side) {
         const char* const sideName = side == 0 ? "Left" : "Right";

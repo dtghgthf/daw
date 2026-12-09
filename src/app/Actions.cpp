@@ -3,12 +3,17 @@
 #include "app/Actions.h"
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <utility>
 
 namespace daw {
 
 namespace {
+
+// The names that version 2 of the shortcuts config files changed, as version 1 wrote them.
+constexpr std::array<std::pair<const char*, const char*>, 2> renamedInVersion2{
+    {{"track.rename", "strip.rename"}, {"track.delete", "strip.delete"}}};
 
 std::optional<Action> actionNamed(const juce::String& name) {
     const auto* const found = std::ranges::find_if(namedActions, [&name](const NamedAction& named) {
@@ -57,10 +62,16 @@ ConfigError loadShortcutsConfig(const juce::File& file, ShortcutsConfig& config)
     if (shortcuts == nullptr)
         return {.problem = ConfigProblem::invalidValue, .detail = "shortcuts"};
 
+    const bool firstVersion = static_cast<int>(content["version"]) == 1;
     ShortcutsConfig loaded;
     for (const juce::NamedValueSet::NamedValue& entry : shortcuts->getProperties()) {
         const juce::String name = entry.name.toString();
-        const std::optional<Action> action = actionNamed(name);
+        juce::String current = name;
+        for (const auto& [old, renamed] : renamedInVersion2) {
+            if (firstVersion && name == old)
+                current = renamed;
+        }
+        const std::optional<Action> action = actionNamed(current);
         const std::optional<juce::KeyPress> key =
             entry.value.isString() ? keyOf(entry.value.toString()) : std::nullopt;
         const bool taken = key.has_value() && std::ranges::any_of(loaded.keys, [&key](auto& used) {

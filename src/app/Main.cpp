@@ -113,7 +113,7 @@ public:
 
         window = std::make_unique<MainWindow>(getApplicationName(), *engine, *mixer, language,
                                               theme, controls, icons, shortcuts, commands,
-                                              mixerConfig.soloBusVisible);
+                                              mixerConfig.soloBusVisible, mixerConfig.busesAtRight);
         window->addKeyListener(commands.getKeyMappings());
 
         showProblems(problems);
@@ -154,9 +154,11 @@ public:
             return true;
         // The mixer view performs these.
         case Action::trackAdd:
-        case Action::trackRename:
-        case Action::trackDelete:
+        case Action::busAdd:
+        case Action::stripRename:
+        case Action::stripDelete:
         case Action::mixerShowSoloBus:
+        case Action::mixerFixBuses:
             return false;
         }
         return false;

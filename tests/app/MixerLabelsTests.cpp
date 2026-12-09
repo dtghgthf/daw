@@ -49,6 +49,15 @@ TEST_CASE("Pan reads as a side and hundredths, or the centre", "[app][mixer]") {
     CHECK(panText(language, -1.0) == "L100");
 }
 
+TEST_CASE("A new bus takes the lowest number no bus is named with", "[app][mixer]") {
+    const Language language = english();
+
+    CHECK(newBusName(language, {}) == "Bus 1");
+    CHECK(newBusName(language, {"Bus 1", "Bus 2"}) == "Bus 3");
+    CHECK(newBusName(language, {"Bus 2", "Wedge"}) == "Bus 1");
+    CHECK(newBusName(language, {"Bus 1", "Bus 3"}) == "Bus 2");
+}
+
 TEST_CASE("A level reads with one decimal, its sign and the minus sign", "[app][mixer]") {
     const Language language = english();
     CHECK(levelText(language, -4.54) == minus() + "4.5");
