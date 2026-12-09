@@ -40,6 +40,9 @@ struct MixerStrip {
     std::optional<StripId> output;
     // The level of every send above minus infinity, by bus.
     std::map<StripId, double> sendDecibels;
+    // The pan of the sends by bus, from −1 to 1; a bus not listed is centred. A pan stays while its
+    // send is at minus infinity.
+    std::map<StripId, double> sendPans;
 };
 
 struct Track {
@@ -130,6 +133,13 @@ public:
     // Minus infinity removes the send. Returns false, and changes nothing, if canFeed refuses a
     // new send.
     bool setSend(StripId source, StripId bus, double decibels);
+    // The pan of a send, from −1 (left) to 1 (right). It acts while the bus takes its sends before
+    // the fader, as the strip's pan law sets: a mono strip pans, a stereo strip balances. After
+    // the fader a send follows the strip's own pan.
+    [[nodiscard]] double sendPan(StripId source, StripId bus) const;
+    // Values outside −1 to 1 are moved to the nearest limit, NaN is centre. A pan can be set
+    // without a send; it acts once there is one.
+    void setSendPan(StripId source, StripId bus, double pan);
     // Fades every send to the bus over to the other tap.
     void setSendTap(StripId bus, SendTap tap);
 
@@ -177,9 +187,11 @@ private:
     [[nodiscard]] static Links outputLinks(const MixerStrip& source, const MixerStrip& destination);
     // A send from source to a bus. A mono tap before the fader feeds both sides at the pan law's
     // centre, so that it has the level of the tap after a centred fader at 0 dB.
-    [[nodiscard]] Links sendLinks(const MixerStrip& source, const Bus& destination) const;
+    [[nodiscard]] static Links sendLinks(const MixerStrip& source, const Bus& destination);
     // Connects both, at the level of decibels. Doesn't commit.
     void connect(const Links& links, double decibels);
+    // Sets the level of connections that exist, without a commit.
+    void setLevels(const Links& links, double decibels);
     void disconnect(const Links& links);
     // Connects the output and the sends of mix as its values say. Doesn't commit.
     void connectRoutes(const MixerStrip& mix);

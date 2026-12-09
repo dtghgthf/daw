@@ -51,7 +51,8 @@ struct StripEvents {
 // value; mute and, on a track and a bus, solo.
 //
 // While the faders set the sends to a bus, the fader of a strip that can send to it sets that send
-// and the strip's own level shows below the value. Strips that can't keep their own level.
+// and the strip's own level shows below the value. Strips that can't keep their own level. While
+// that bus takes its sends before the fader, pan sets the send's pan in the same way.
 //
 // A double-click on the name of a track or bus renames it. Every change goes to the mixer at once.
 class StripView final : public juce::Component {
@@ -96,6 +97,8 @@ private:
     [[nodiscard]] double faderLevel() const;
     // The faders bus while the fader sets this strip's send to it.
     [[nodiscard]] std::optional<StripId> sendBus() const;
+    // The faders bus while pan sets the pan of this strip's send to it.
+    [[nodiscard]] std::optional<StripId> panSendBus() const;
     [[nodiscard]] bool hasSends() const;
     [[nodiscard]] juce::String outputName() const;
     void setUpChannel();
@@ -142,6 +145,7 @@ private:
     juce::Rectangle<int> panValueRow;
     juce::Rectangle<int> valueRow;
     juce::Rectangle<int> ownLevelRow;
+    juce::Rectangle<int> ownPanRow;
 };
 
 } // namespace daw

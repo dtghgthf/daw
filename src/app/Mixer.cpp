@@ -5,6 +5,8 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <utility>
@@ -44,7 +46,8 @@ MixerStrip addedStrip(Graph& graph, int channels, float panCentre) {
             .pan = 0.0,
             .muted = false,
             .output = std::nullopt,
-            .sendDecibels = {}};
+            .sendDecibels = {},
+            .sendPans = {}};
 }
 
 } // namespace
@@ -89,7 +92,8 @@ std::optional<StripId> Mixer::addTrack(const juce::String& name, int firstInput,
                             .pan = start.trackPan,
                             .muted = start.trackMuted,
                             .output = masterStrip,
-                            .sendDecibels = {}};
+                            .sendDecibels = {},
+                            .sendPans = {}};
     MixerStrip mix = addStrip(values, channels);
     for (int channel = 0; channel < channels; ++channel) {
         expectOk(
@@ -113,7 +117,8 @@ StripId Mixer::addBus(const juce::String& name) {
                             .muted = false,
                             .output =
                                 start.busFeedsMaster ? std::optional(masterStrip) : std::nullopt,
-                            .sendDecibels = {}};
+                            .sendDecibels = {},
+                            .sendPans = {}};
     busList.push_back(
         {.id = nextId++, .name = name, .sendTap = start.busSendTap, .mix = addStrip(values, 2)});
     expectOk(graph->commit());
@@ -137,6 +142,7 @@ void Mixer::removeStrip(StripId id) {
     // Removing the node removes its connections, those of the outputs and sends into it too.
     const auto release = [this, id](MixerStrip& mix) {
         mix.sendDecibels.erase(id);
+        mix.sendPans.erase(id);
         if (mix.output == id) {
             mix.output = masterStrip;
             connect(outputLinks(mix, master), 0.0);
@@ -278,12 +284,7 @@ bool Mixer::setSend(StripId sourceId, StripId busId, double decibels) {
     }
 
     if (found != mix->sendDecibels.end()) {
-        for (const Link& link : links) {
-            if (const std::optional<ConnectionId> connection =
-                    graph->connectionId(link.source, link.destination)) {
-                expectOk(graph->setLevel(*connection, gain(decibels) * link.factor));
-            }
-        }
+        setLevels(links, decibels);
         found->second = decibels;
         return true;
     }
@@ -295,6 +296,24 @@ bool Mixer::setSend(StripId sourceId, StripId busId, double decibels) {
         return false;
     mix->sendDecibels.emplace(busId, decibels);
     return true;
+}
+
+double Mixer::sendPan(StripId sourceId, StripId busId) const {
+    const MixerStrip* from = source(sourceId);
+    if (from == nullptr)
+        return 0.0;
+    const auto found = from->sendPans.find(busId);
+    return found != from->sendPans.end() ? found->second : 0.0;
+}
+
+void Mixer::setSendPan(StripId sourceId, StripId busId, double pan) {
+    MixerStrip* mix = findSource(sourceId);
+    const Bus* to = bus(busId);
+    if (mix == nullptr || to == nullptr || sourceId == busId)
+        return;
+    mix->sendPans[busId] = std::isnan(pan) ? 0.0 : std::clamp(pan, -1.0, 1.0);
+    if (const auto found = mix->sendDecibels.find(busId); found != mix->sendDecibels.end())
+        setLevels(sendLinks(*mix, *to), found->second);
 }
 
 void Mixer::setSendTap(StripId busId, SendTap tap) {
@@ -418,18 +437,21 @@ Mixer::Links Mixer::outputLinks(const MixerStrip& source, const MixerStrip& dest
     return links;
 }
 
-Mixer::Links Mixer::sendLinks(const MixerStrip& source, const Bus& destination) const {
+Mixer::Links Mixer::sendLinks(const MixerStrip& source, const Bus& destination) {
     if (destination.sendTap == SendTap::postFader)
         return outputLinks(source, destination.mix);
 
     const bool mono = source.strip->numInputChannels() == 1;
+    const auto pan = source.sendPans.find(destination.id);
+    const std::array<float, 2> levels = source.strip->panLevels(
+        pan != source.sendPans.end() ? static_cast<float>(pan->second) : 0.0f);
     Links links;
-    for (int side = 0; side < 2; ++side) {
-        links.at(static_cast<std::size_t>(side)) = {
+    for (std::size_t side = 0; side < 2; ++side) {
+        links.at(side) = {
             .source = {.node = source.node,
-                       .channel = ChannelStrip::preFaderOutput(mono ? 0 : side)},
-            .destination = {.node = destination.mix.node, .channel = side},
-            .factor = mono ? panCentre : 1.0f};
+                       .channel = ChannelStrip::preFaderOutput(mono ? 0 : static_cast<int>(side))},
+            .destination = {.node = destination.mix.node, .channel = static_cast<int>(side)},
+            .factor = levels.at(side)};
     }
     return links;
 }
@@ -437,6 +459,15 @@ Mixer::Links Mixer::sendLinks(const MixerStrip& source, const Bus& destination) 
 void Mixer::connect(const Links& links, double decibels) {
     for (const Link& link : links) {
         expectOk(graph->connect(link.source, link.destination));
+        if (const std::optional<ConnectionId> connection =
+                graph->connectionId(link.source, link.destination)) {
+            expectOk(graph->setLevel(*connection, gain(decibels) * link.factor));
+        }
+    }
+}
+
+void Mixer::setLevels(const Links& links, double decibels) {
+    for (const Link& link : links) {
         if (const std::optional<ConnectionId> connection =
                 graph->connectionId(link.source, link.destination)) {
             expectOk(graph->setLevel(*connection, gain(decibels) * link.factor));
@@ -463,6 +494,7 @@ MixerStrip Mixer::addStrip(const MixerStrip& values, int channels) {
     mix.muted = values.muted;
     mix.output = values.output;
     mix.sendDecibels = values.sendDecibels;
+    mix.sendPans = values.sendPans;
     apply(mix);
     connectRoutes(mix);
     return mix;

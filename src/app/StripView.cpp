@@ -55,7 +55,10 @@ StripView::StripView(Mixer& mixerToEdit, StripKind kind, StripId id, const Langu
 
     if (kind != StripKind::solo) {
         pan.onValueChange = [this] {
-            mixer->setPan(stripId, pan.getValue());
+            if (const std::optional<StripId> bus = panSendBus())
+                mixer->setSendPan(stripId, *bus, pan.getValue());
+            else
+                mixer->setPan(stripId, pan.getValue());
             repaint(panValueRow);
         };
         addAndMakeVisible(pan);
@@ -164,6 +167,14 @@ std::optional<StripId> StripView::sendBus() const {
     return bus;
 }
 
+std::optional<StripId> StripView::panSendBus() const {
+    const std::optional<StripId> bus = sendBus();
+    if (!bus)
+        return std::nullopt;
+    const Bus* found = mixer->bus(*bus);
+    return found != nullptr && found->sendTap == SendTap::preFader ? bus : std::nullopt;
+}
+
 void StripView::refresh() {
     if (stripKind == StripKind::track) {
         if (const Track* track = mixer->track(stripId))
@@ -189,7 +200,8 @@ void StripView::refresh() {
         // The button takes the solo colours while something is soloed.
         clearButton.setToggleState(mixer->hasSolo(), juce::dontSendNotification);
     } else if (const MixerStrip* strip = mixer->strip(stripId)) {
-        pan.setValue(strip->pan, juce::dontSendNotification);
+        const std::optional<StripId> bus = panSendBus();
+        pan.setValue(bus ? mixer->sendPan(stripId, *bus) : strip->pan, juce::dontSendNotification);
         muteButton.setToggleState(strip->muted, juce::dontSendNotification);
     }
     fader.setValue(faderPosition(controls->fader, faderLevel()), juce::dontSendNotification);
@@ -478,10 +490,14 @@ void StripView::resized() {
     fadersButton.setBounds(fadersRow.reduced(inset, space.at(0)));
 
     const int dial = look.dialDiameters.at(1);
-    juce::Rectangle<int> panArea = area.removeFromTop(dial + grid.stripControlHeight + space.at(1))
-                                       .withTrimmedTop(space.at(0));
+    // While the faders set sends, every strip keeps a row for its own pan below the value.
+    const int ownPan = fadersBus ? grid.stripControlHeight : 0;
+    juce::Rectangle<int> panArea =
+        area.removeFromTop(dial + grid.stripControlHeight + ownPan + space.at(1))
+            .withTrimmedTop(space.at(0));
     pan.setBounds(panArea.removeFromTop(dial).withSizeKeepingCentre(dial, dial));
     panValueRow = panArea.removeFromTop(grid.stripControlHeight);
+    ownPanRow = panArea.removeFromTop(ownPan);
     clearButton.setBounds(
         juce::Rectangle<int>(labelRow.getWidth(), grid.stripControlHeight)
             .withCentre(pan.getBounds().getCentre().withX(getLocalBounds().getCentreX())));
@@ -562,13 +578,15 @@ void StripView::paint(juce::Graphics& g) {
     g.setFont(valueFont(type.smallSize));
     g.drawText(levelText(*language, faderDecibels(controls->fader, fader.getValue())), valueRow,
                juce::Justification::centred, false);
-    if (sendBus()) {
-        if (const MixerStrip* strip = mixer->strip(stripId)) {
-            g.setColour(colours.secondaryText);
-            g.setFont(valueFont(type.labelSize));
-            g.drawText(levelText(*language, strip->faderDecibels), ownLevelRow,
-                       juce::Justification::centred, false);
-        }
+    const MixerStrip* strip = mixer->strip(stripId);
+    if (strip != nullptr && sendBus()) {
+        g.setColour(colours.secondaryText);
+        g.setFont(valueFont(type.labelSize));
+        g.drawText(levelText(*language, strip->faderDecibels), ownLevelRow,
+                   juce::Justification::centred, false);
+        if (panSendBus())
+            g.drawText(panText(*language, strip->pan), ownPanRow, juce::Justification::centred,
+                       false);
     }
 }
 

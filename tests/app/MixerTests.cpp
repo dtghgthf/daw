@@ -403,6 +403,62 @@ TEST_CASE("Another tap fades every send to the bus over", "[app][mixer]") {
     CHECK(scene.mixer.sendDecibels(scene.stereo, scene.bus) == Catch::Approx(-6.0));
 }
 
+TEST_CASE("A send before the fader pans as its strip would", "[app][mixer]") {
+    SendScene scene;
+    sendBoth(scene);
+    const OutputChannel monoTap{.node = scene.monoNode, .channel = ChannelStrip::preFaderOutput(0)};
+    const OutputChannel stereoRight{.node = scene.stereoNode,
+                                    .channel = ChannelStrip::preFaderOutput(1)};
+    const InputChannel left{.node = scene.busNode, .channel = 0};
+    const InputChannel right{.node = scene.busNode, .channel = 1};
+
+    scene.mixer.setSendPan(scene.mono, scene.bus, -1.0);
+    scene.mixer.setSendPan(scene.stereo, scene.bus, -1.0);
+
+    CHECK(scene.mixer.sendPan(scene.mono, scene.bus) == Catch::Approx(-1.0));
+    CHECK(levelOf(scene, monoTap, left) == Catch::Approx(scene.level));
+    CHECK(levelOf(scene, monoTap, right) == Catch::Approx(0.0f).margin(1e-6));
+    CHECK(levelOf(scene, stereoRight, right) == Catch::Approx(0.0f).margin(1e-6));
+    // The strip's own pan stays as the config set it.
+    CHECK(scene.mixer.track(scene.mono)->mix.pan == Catch::Approx(config.trackPan));
+
+    SECTION("The pan stays while the send is at minus infinity") {
+        REQUIRE(scene.mixer.setSend(scene.mono, scene.bus, silence));
+        REQUIRE(scene.mixer.setSend(scene.mono, scene.bus, -6.0));
+        CHECK(levelOf(scene, monoTap, right) == Catch::Approx(0.0f).margin(1e-6));
+    }
+    SECTION("A track that changes to stereo keeps the pan") {
+        REQUIRE(scene.mixer.setInput(scene.mono, 2, 2));
+        CHECK(scene.mixer.sendPan(scene.mono, scene.bus) == Catch::Approx(-1.0));
+    }
+    SECTION("Values outside are kept within −1 and 1") {
+        scene.mixer.setSendPan(scene.mono, scene.bus, 4.0);
+        CHECK(scene.mixer.sendPan(scene.mono, scene.bus) == Catch::Approx(1.0));
+        scene.mixer.setSendPan(scene.mono, scene.bus, std::numeric_limits<double>::quiet_NaN());
+        CHECK(scene.mixer.sendPan(scene.mono, scene.bus) == Catch::Approx(0.0));
+    }
+}
+
+TEST_CASE("A send after the fader follows the strip's own pan", "[app][mixer]") {
+    SendScene scene;
+    sendBoth(scene);
+    scene.mixer.setSendTap(scene.bus, SendTap::postFader);
+    const MixerStrip& monoMix = scene.mixer.track(scene.mono)->mix;
+    const OutputChannel postRight{.node = scene.monoNode,
+                                  .channel = monoMix.strip->postFaderOutput(1)};
+    const InputChannel right{.node = scene.busNode, .channel = 1};
+
+    scene.mixer.setSendPan(scene.mono, scene.bus, -1.0);
+
+    CHECK(levelOf(scene, postRight, right) == Catch::Approx(scene.level));
+
+    SECTION("Taking the sends before the fader again brings the send's pan back") {
+        scene.mixer.setSendTap(scene.bus, SendTap::preFader);
+        CHECK(levelOf(scene, {.node = scene.monoNode, .channel = ChannelStrip::preFaderOutput(0)},
+                      right) == Catch::Approx(0.0f).margin(1e-6));
+    }
+}
+
 TEST_CASE("A send at minus infinity is removed", "[app][mixer]") {
     SendScene scene;
     sendBoth(scene);
@@ -478,6 +534,7 @@ TEST_CASE("Removing a bus lets the strips that fed it feed the master", "[app][m
     REQUIRE(scene.mixer.setOutput(id, group));
     REQUIRE(scene.mixer.setOutput(group, masterStrip));
     REQUIRE(scene.mixer.setSend(id, monitor, 0.0));
+    scene.mixer.setSendPan(id, monitor, 0.5);
     REQUIRE(scene.mixer.setSend(group, monitor, 0.0));
     scene.mixer.setSoloed(monitor, true);
 
@@ -489,6 +546,7 @@ TEST_CASE("Removing a bus lets the strips that fed it feed the master", "[app][m
     const Track& track = *scene.mixer.track(id);
     CHECK(track.mix.output == masterStrip);
     CHECK(track.mix.sendDecibels.empty());
+    CHECK(track.mix.sendPans.empty());
     CHECK(feedsMaster(scene, track));
 }
 
