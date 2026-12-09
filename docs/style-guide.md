@@ -240,7 +240,9 @@ The design below was chosen in rounds of mockups in December 2026.
   level. The button stays inverted while it is on. A band in the selection colours above the
   mixer names the bus and offers the way back, with its button drawn in the selection text
   colour. Below each switched fader the strip's own level stays visible in the secondary text
-  colour.
+  colour. While the bus takes its sends before the fader, pan switches too and sets the send's
+  pan, with the strip's own pan below its value in the secondary text colour; after the fader a
+  send follows the strip's pan.
 - Routing matrix: sources in rows, destinations in columns, both grouped. Cells are 24 px, and a
   connection is a filled 8 px square in the text colour. Row headers are 180 px wide, column
   headers 120 px high with the names reading upwards. The row and the column under the pointer are

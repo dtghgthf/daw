@@ -69,8 +69,6 @@ Each point says when it has to be solved at the latest, where that is known.
   Mixer) stays blocked on screen after the connection is removed, until the strip is drawn again,
   for example on the next change in the mixer. The owner accepts it for now. With the design's
   motion at the latest, when the mixer redraws more often anyway.
-- A mono track that sends to a bus before the fader feeds both sides at the centre level; a send
-  has no pan of its own yet. In-ear mixes may want one. With music production at the latest.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
   not checked. There is no latest time.

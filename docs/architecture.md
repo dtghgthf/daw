@@ -167,7 +167,9 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   −3 dB). A stereo strip uses pan as a balance: the side it moves towards stays at its level, the
   other one falls along the same law, scaled to start at its level in the centre.
 - Fader, mute and pan act on the level of both sides of the tap after the fader, which ramps like
-  a connection level (`LevelRamp`). A new strip fades in from silence. The fader is a linear
+  a connection level (`LevelRamp`). `panLevels` gives the levels of both sides for a pan position
+  without applying them, so that connections can pan along the same law. A new strip fades in from
+  silence. The fader is a linear
   factor between 0 and +10 dB (`levelLimit`), like a connection level.
 - Every output channel has a meter: the highest magnitude since the control thread last took it
   (an atomic the audio thread raises and the control thread swaps with 0), and a clip flag set by
@@ -196,10 +198,13 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   feeds the master, a new bus what the mixer config file says. A bus with no output feeds only
   the hardware outputs the routing matrix gives it.
 - A track or bus sends to any bus. Each bus sets whether its sends are taken before or after the
-  fader; switching fades every send to it over in one commit. A send taken before the fader from
-  a mono strip feeds both sides of the bus at the pan law's centre level, so that it matches a
-  centred send after the fader at 0 dB. A changed send level only changes the connection level;
-  a send at −∞ is removed.
+  fader; switching fades every send to it over in one commit. A send taken before the fader has
+  a pan of its own, which sets the levels of its two connections along the strip's pan law: a
+  mono strip pans, a stereo strip balances. Centred, a mono strip feeds both sides at the pan
+  law's centre level, so that it matches a centred send after the fader at 0 dB. A send after the
+  fader follows the strip's own pan, and the pan of the send waits until the bus takes its sends
+  before the fader again; it also stays while the send is at −∞. A changed send level or pan only
+  changes the connection levels; a send at −∞ is removed.
 - The mixer refuses an output or send that would form a cycle (`canFeed`, built on `feeds`), so
   the commit never has to. The master can always be fed. A strip reaches a bus through its output
   or through a send, not both: an output and a send after the fader would be the same connection
@@ -214,7 +219,8 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
 - `MixerView` shows the strips. Its meters take the peaks of each strip's tap after the fader with
   every frame of the display (JUCE's `VBlankAttachment`) and hold and fall as the controls config
   sets. While the faders set the sends to a bus, a fader sets its strip's send to it, and the
-  strip's own level shows below; strips that can't send to it keep their own level.
+  strip's own level shows below; strips that can't send to it keep their own level. While that
+  bus takes its sends before the fader, pan sets the pan of the send in the same way.
 
 ## Planned features that must stay possible
 
