@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -113,6 +114,25 @@ GraphResult Graph::disconnect(OutputChannel source, InputChannel destination) {
 
     found->second.fadingOut = true;
     return GraphResult::ok;
+}
+
+bool Graph::feeds(NodeId source, NodeId destination) const {
+    std::set<NodeId> reached{source};
+    std::vector<NodeId> unvisited{source};
+    while (!unvisited.empty()) {
+        const NodeId node = unvisited.back();
+        unvisited.pop_back();
+        if (node == destination)
+            return true;
+        // The connections are ordered by source, so those of one node are next to each other.
+        for (auto it = edited.connections.lower_bound(
+                 {.source = {.node = node, .channel = 0}, .destination = {}});
+             it != edited.connections.end() && it->first.source.node == node; ++it) {
+            if (reached.insert(it->first.destination.node).second)
+                unvisited.push_back(it->first.destination.node);
+        }
+    }
+    return false;
 }
 
 GraphResult Graph::setLevel(ConnectionId connection, float level) {

@@ -197,6 +197,35 @@ TEST_CASE("The graph tells whether two channels are connected", "[engine][graph]
     CHECK_FALSE(graph.isConnected(source, destination));
 }
 
+TEST_CASE("The graph tells whether one node feeds another", "[engine][graph]") {
+    GraphRenderer renderer;
+    Graph graph({.hardwareInputs = 1, .hardwareOutputs = 1, .maxBlockSize = 64, .rampLength = 16},
+                renderer);
+    const NodeId first = graph.addNode(std::make_unique<GainNode>(1, 1.0f));
+    const NodeId second = graph.addNode(std::make_unique<GainNode>(1, 1.0f));
+    const NodeId third = graph.addNode(std::make_unique<GainNode>(1, 1.0f));
+    requireConnection(graph, {.node = first, .channel = 0}, {.node = second, .channel = 0});
+    requireConnection(graph, {.node = second, .channel = 0}, {.node = third, .channel = 0});
+
+    CHECK(graph.feeds(first, third));
+    CHECK(graph.feeds(second, second));
+    CHECK_FALSE(graph.feeds(third, first));
+    CHECK_FALSE(graph.feeds(graph.hardwareInputNode(), first));
+
+    SECTION("A connection that fades out counts until it is removed") {
+        REQUIRE(graph.commit() == GraphResult::ok);
+        REQUIRE(graph.disconnect({.node = second, .channel = 0}, {.node = third, .channel = 0}) ==
+                GraphResult::ok);
+        REQUIRE(graph.commit() == GraphResult::ok);
+        CHECK(graph.feeds(first, third));
+
+        renderInBlocks(renderer, makeTestSignal(1, numSamples), 1, blockSizes);
+        graph.removeFadedOut();
+        CHECK_FALSE(graph.feeds(first, third));
+        CHECK(graph.feeds(first, second));
+    }
+}
+
 TEST_CASE("Disconnecting needs an existing connection", "[engine][graph]") {
     GraphRenderer renderer;
     Graph graph(stereo, renderer);

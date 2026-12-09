@@ -87,6 +87,10 @@ public:
     [[nodiscard]] std::optional<ConnectionId> connectionId(OutputChannel source,
                                                            InputChannel destination) const;
     [[nodiscard]] GraphResult disconnect(OutputChannel source, InputChannel destination);
+    // Whether audio from source reaches destination through the edits so far, so that connecting
+    // destination to source would form a cycle. A node reaches itself. Connections that fade out
+    // count until they are removed, as they do for the cycle check of commit().
+    [[nodiscard]] bool feeds(NodeId source, NodeId destination) const;
 
     // Sets the level of a connection as a linear factor. Values outside 0 to levelLimit
     // are moved to the nearest limit, and NaN becomes 0. Unlike the other edits, a level takes
