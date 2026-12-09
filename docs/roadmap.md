@@ -9,9 +9,8 @@ the git history.
 1. Version 1, a live router: hardware inputs to buses and hardware outputs with sends, a mixer
    with faders, mute, solo and meters, and a setup that is saved and loaded. No recording, no
    plugins, no MIDI. Its remaining steps, in this order:
-   1. Routing to buses and hardware outputs, with sends.
-   2. Saving and loading the setup.
-   3. The design's motion.
+   1. Saving and loading the setup.
+   2. The design's motion.
 2. Music production: MIDI tracks with VST3 instruments, recording, transport and arrangement. The
    owner sets the order of these parts.
 
@@ -33,10 +32,6 @@ Each point says when it has to be solved at the latest, where that is known.
 - Before a stop of the audio device, the message thread waits at most 100 ms for the fade-out, so
   a ramp length near or above 100 ms in the engine config is cut short and can click. Nothing
   decides yet whether the wait should follow the ramp length. With the config system.
-- A connection that fades out still counts for the cycle check until it is removed (the ramp
-  length plus up to 100 ms), so connecting the reverse direction right after a disconnect is
-  rejected as a cycle in that time. Solos aren't affected, since the solo bus feeds hardware
-  outputs only. With the first view that connects nodes other than hardware channels.
 - A commit sets the targets of the connections it fades before the audio thread takes the new
   plan. A connection that fades out can therefore start up to one block earlier than one that fades
   in with the same commit, and a crossfade, such as a switch of the solo mode, dips for that time.
@@ -56,10 +51,10 @@ Each point says when it has to be solved at the latest, where that is known.
 - The shortcuts page only lists the keys; they can't be changed in the application yet, and there
   is no page for choosing config files. With the config system.
 - `SoloBus` leaves the bus silent if the last soloed strip is removed from the graph without being
-  unsoloed first, until the solos are cleared or the next solo ends. `Mixer` unsolos a track
-  before it removes it, so the mixer isn't affected, but another user of `SoloBus` would have to
-  do the same. Nothing decides yet whether `SoloBus` should handle it itself. With the next user
-  of the solo bus.
+  unsoloed first, until the solos are cleared or the next solo ends. `Mixer` unsolos a track or bus
+  before it removes it, so the mixer isn't affected, but another user of `SoloBus` would have to do
+  the same. Nothing decides yet whether `SoloBus` should handle it itself. With the next user of the
+  solo bus.
 - The device settings show sample rates and block sizes in the text typeface, though the style
   guide asks for the value typeface for every value. `ThemeLook` gives every combo box the text
   typeface, and JUCE asks the look for one font for every popup menu. With the next work on the
@@ -70,24 +65,24 @@ Each point says when it has to be solved at the latest, where that is known.
 - The mouse bindings of controls beyond a fader's double-click value and Shift divisor (such as
   which key fine-tunes or Alt-click) are values a user may want to change, but `config/controls/`
   doesn't hold them yet. With the first control that has another binding.
-- The sends in the design (style-guide.md, section Controls) leave five questions open: whether a
-  send can go above the fader's +6 dB, up to the +10 dB a connection level allows; whether a send
-  lowered to −∞ removes its connection; whether one control sets both connections of a stereo send
-  alike; whether a mono source sending to a stereo bus before the fader gets a pan, since the
-  strip's pan acts only after the fader; and which tap a new send takes by default. The engine
-  allows both taps for every send, and in-ear mixes usually need the one before the fader. With
-  the first view that sets send levels.
+- A send row or an output menu entry that a fading connection blocks (architecture.md, section
+  Mixer) stays blocked on screen after the connection is removed, until the strip is drawn again,
+  for example on the next change in the mixer. The owner accepts it for now. With the design's
+  motion at the latest, when the mixer redraws more often anyway.
+- A mono track that sends to a bus before the fader feeds both sides at the centre level; a send
+  has no pan of its own yet. In-ear mixes may want one. With music production at the latest.
 - The owner wants to consider own mouse cursors, for example for dragging values, drawing and
   connecting. Own cursors ignore the macOS pointer colour; whether they follow the pointer size is
   not checked. There is no latest time.
 - `MainWindow` and `SettingsWindow` keep their first window size in code, `RoutingMatrix` the
-  height of its level fader, and the call-out that adds tracks its width and the number of inputs
-  its list shows at once. They aren't part of a theme, and nothing decides yet where they belong.
+  height of its level fader, the call-out that adds tracks its width and the number of inputs its
+  list shows at once, and `MixerView` the half of its width that buses at the right edge take at
+  most. They aren't part of a theme, and nothing decides yet where they belong.
   With the config system.
 - The device settings aren't saved; every start opens the system's default device. The language
   and theme files come only from the application bundle, the user can't select other files yet,
-  and neither the theme chosen in the settings nor whether the solo bus shows is saved. With the config system, which also decides
-  where user files live.
+  and neither the theme chosen in the settings, whether the solo bus shows nor where the buses
+  stand is saved. With the config system, which also decides where user files live.
 - At start, a theme that stands in for `neutral-dark.json` is used as it is: a file in version 1
   would set only three colours, and its typefaces aren't checked. Today only the shipped themes,
   both in version 3, can stand in. With the config system, when users can add theme files.
@@ -102,9 +97,10 @@ Each point says when it has to be solved at the latest, where that is known.
   and are silent until the inputs exist again (architecture.md, section The audio device). The
   strip still names the inputs, and nothing marks them as missing. With saving and loading the
   setup.
-- `MixerView` with its strips, meters and the call-out that adds tracks, `RoutingMatrix`, the
-  settings window and `MainWindow` have no automated tests, because they need a window; only the
-  texts of the mixer's values and the choice of the first free input are tested. The owner tested
+- `MixerView` with its strips, sends, the band of sends on faders, meters and the call-out that
+  adds tracks, `RoutingMatrix`, the settings window and `MainWindow` have no automated tests,
+  because they need a window; only the texts of the mixer's values and the choice of the first
+  free input are tested. The owner tested
   the routing matrix by hand with a real interface and checks the mixer view by hand. The switch
   of themes has no test either, because it needs the running application, and `ThemeLook` has one
   only for the fader's track: further tests would compare images with reference images, which
@@ -113,9 +109,9 @@ Each point says when it has to be solved at the latest, where that is known.
 - `AudioEngine` and the device settings are tested with a test device only. How the CoreAudio
   device behaves when it is unplugged, when the system changes its sample rate and when it can't
   start again can only be checked by hand with a real interface, and the owner hasn't done it yet.
-  Neither has anyone tried ⌘, for Settings… and ⌫ for Delete track in the running application, nor
-  listened for clicks when a device setting changes or the application quits while sound plays.
-  Before the first live use.
+  Neither has anyone tried ⌘, for Settings… and ⌫ for deleting a track or bus in the running
+  application, nor listened for clicks when a device setting changes or the application quits
+  while sound plays. Before the first live use.
 
 ### Tests and tooling
 - The Stop hook runs clang-tidy only on `.cpp` files. A changed header without a `.cpp` file of

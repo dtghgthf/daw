@@ -52,6 +52,9 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   plan can't reserve memory without bound.
 - A removed node is gone for the edits at once: it can't be connected or removed again. Its
   connections fade out, and it keeps processing until they are silent (see below).
+- `feeds` tells whether audio from one node reaches another through the edits so far, so that
+  the control thread can refuse a connection before the commit would. A connection that fades out
+  counts until it is removed, as it does for the cycle check.
 
 ### Connection levels and ramps
 
@@ -186,13 +189,32 @@ audio thread renders, and `GraphRenderer` hands plans from one to the other.
   outputs only. A solo therefore can't form a cycle, and the cycle check never rejects one. Which
   hardware outputs it feeds is part of the setup.
 - `Mixer` in `src/app` builds the mixer of the main window in the graph: the tracks the user adds,
-  each a mono or stereo strip fed by one or two hardware inputs, the master, a stereo strip that
-  every track feeds after its fader, and the solo bus. Where the master and the solo bus go is set
-  in the routing matrix, which offers the left and right side of both after their faders as
-  sources and hardware outputs only as destinations.
+  each a mono or stereo strip fed by one or two hardware inputs; the buses the user adds, stereo
+  strips; the master, a stereo strip; and the solo bus. Tracks and buses are addressed by a
+  `StripId` that stays when a track changes between mono and stereo and gets a new node.
+- The output of a track or bus is the master, a bus or none, fed after its fader. A new track
+  feeds the master, a new bus what the mixer config file says. A bus with no output feeds only
+  the hardware outputs the routing matrix gives it.
+- A track or bus sends to any bus. Each bus sets whether its sends are taken before or after the
+  fader; switching fades every send to it over in one commit. A send taken before the fader from
+  a mono strip feeds both sides of the bus at the pan law's centre level, so that it matches a
+  centred send after the fader at 0 dB. A changed send level only changes the connection level;
+  a send at −∞ is removed.
+- The mixer refuses an output or send that would form a cycle (`canFeed`, built on `feeds`), so
+  the commit never has to. The master can always be fed. A strip reaches a bus through its output
+  or through a send, not both: an output and a send after the fader would be the same connection
+  of the graph.
+- When a bus is removed, the strips that fed it feed the master, and the sends to it are removed,
+  in one commit.
+- Tracks and buses can be soloed; the master can't, since the solo bus plays it while nothing is
+  soloed.
+- Where the master, the buses and the solo bus go is set in the routing matrix, which offers the
+  left and right side of each after its fader as sources and hardware outputs only as
+  destinations. It follows when a bus is added, renamed or removed (`Mixer::busChanges`).
 - `MixerView` shows the strips. Its meters take the peaks of each strip's tap after the fader with
   every frame of the display (JUCE's `VBlankAttachment`) and hold and fall as the controls config
-  sets.
+  sets. While the faders set the sends to a bus, a fader sets its strip's send to it, and the
+  strip's own level shows below; strips that can't send to it keep their own level.
 
 ## Planned features that must stay possible
 
@@ -257,15 +279,19 @@ them gets blocked. How they are implemented is decided when they are built.
   0 dB, the level a double-click sets and how much Shift slows a drag; for a meter the bottom of
   its scale, where the high colour starts, how long the highest level stays lit and how fast the
   level falls. Version 2 added the meter.
-- A mixer file holds how a new setup starts: fader, pan and mute of a new track, the master's
-  fader, the solo mode and level, and whether the solo bus shows.
-- The application's actions are named, such as `track.delete` (`Actions.h`). The name is the key
+- A mixer file holds how a new setup starts: fader, pan and mute of a new track; fader, send tap
+  and output of a new bus; the master's fader, the solo mode and level, whether the solo bus shows
+  and whether the buses stay at the right edge. Version 2 added the new bus and where the buses
+  stand.
+- The application's actions are named, such as `strip.delete` (`Actions.h`). The name is the key
   of the action in a shortcuts file and, after `action.`, of its text in the language file; the
   part before the dot is its group, named after `actionGroup.`. JUCE's `ApplicationCommandManager`
   is filled from them, so that menus, keys and the shortcuts page show the same keys. A key is
   written as JUCE describes it on macOS, such as `command + ,`, and two actions can't share one.
-  The application is the command target of its own actions, the mixer view of those of tracks and
-  the mixer, so that ⌫ deletes a track only while the main window has the focus.
+  The application is the command target of its own actions, the mixer view of those of tracks,
+  buses and the mixer, so that ⌫ deletes a track or bus only while the main window has the focus.
+  Version 2 of the shortcuts files renamed `track.rename` and `track.delete` to `strip.rename` and
+  `strip.delete`, which act on tracks and buses.
 - Every config file carries a version number (`"version": 1`). Older versions are migrated when
   loaded, newer versions are rejected with a message.
 - Config files are never loaded or validated on the audio thread. Values that affect the engine

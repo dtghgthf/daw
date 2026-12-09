@@ -202,13 +202,20 @@ The design below was chosen in rounds of mockups in December 2026.
 - Clip: filled with the track colour, with its name and its content (waveform or notes) in the
   dark clip text colour. A selected clip has a 2 px outline 1 px away from it; a muted clip shows
   only an outline, its name and its content in the secondary text colour.
-- Channel strip: 68 px wide. From the top: colour, name, input and destination, three insert slots
-  (empty ones stay as a faint line so that strips line up), sends, the button "On faders" (track
-  strips keep its space free), pan, fader with stereo meter, value, mute, solo and, on track
-  strips, arm. Pan shows its value below the dial as L35, C or R25. The master strip is 96 px wide,
-  has no sends and stays at the right edge while the channels scroll. The solo bus has a strip of
-  its own left of the master, hidden until the mixer's menu shows it: PFL and AFL, the button
-  Clear, in the solo colours while a solo is on, the listening level as its fader, and the meter.
+- Channel strip: 68 px wide. From the top: colour, name, input and output, three insert slots (empty
+  ones stay as a faint line so that strips line up), sends, the button "On faders" (track strips
+  keep its space free), pan, fader with stereo meter, value, mute, solo and, on track strips, arm.
+  Pan shows its value below the dial as L35, C or R25. A bus strip shows Pre and Post for the tap of
+  its sends where a track shows its input. The output of a track or bus is a button in the secondary
+  text colour, "→ Master", whose menu offers the master, the buses under a heading (a bus that feeds
+  the strip or takes a send from it is disabled), "No output" and "Routing…"; a bus without output
+  names its hardware outputs instead. The master strip is 96 px wide, has no sends and stays at the
+  right edge while the channels scroll. The buses follow the tracks, or stay at the right edge left
+  of the solo bus while the mixer's menu sets "Keep buses at the right". The plus after the last
+  strip opens a menu with "Add track…" and "Add bus"; a new bus is named "Bus 1", "Bus 2" and so on.
+  The solo bus has a strip of its own left of the master, hidden until the mixer's menu shows it:
+  PFL and AFL, the button Clear, in the solo colours while a solo is on, the listening level as its
+  fader, and the meter.
 - Meter: two bars of 4 px with 1 px between, in 2 px segments with 1 px gaps, from the bottom of
   the scale in the controls config up to 0 dBFS. Segments from the high threshold on take the high
   colour. The highest level of the last moment stays lit. A 4 px clipping indicator above each bar
@@ -220,14 +227,14 @@ The design below was chosen in rounds of mockups in December 2026.
 - Settings window: a sidebar of 168 px lists the pages in 24 px rows. An area with several pages
   is a heading in the secondary text colour that can't be chosen, with its pages indented by
   12 px. The chosen page is on the selection surface.
-- Sends: a 20 px row "Sends" with the number of sends above −∞ folds out one 28 px row per bus,
-  with the bus name in the secondary text colour, the value and a line for the level that
-  follows the fader's taper. Dragging to the right raises the level; Shift moves in finer steps;
-  double-click sets 0 dB. A bus the strip doesn't send to shows −∞ in the secondary text colour. A
-  bus strip leaves its own row empty, and a row whose bus feeds this strip, directly or through
-  others, can't be raised. While one strip is open, every strip keeps the space free so that the
-  faders stay at one height. Alt-click on a row "Sends" opens the sends of all strips, or closes
-  them all if any is open.
+- Sends: a 20 px row "Sends" with the number of sends above −∞ folds out one 28 px row per bus, with
+  the bus name in the secondary text colour, the value and a line for the level that follows the
+  fader's taper. Dragging to the right raises the level; Shift moves in finer steps; double-click
+  sets 0 dB. A bus the strip doesn't send to shows −∞ in the secondary text colour. A bus strip
+  leaves its own row empty, and a row whose bus feeds this strip, directly or through others, or is
+  its output can't be raised and draws its line in the faint line colour. While one strip is open,
+  every strip keeps the space free so that the faders stay at one height. Alt-click on a row "Sends"
+  opens the sends of all strips, or closes them all if any is open.
 - Sends on faders: the button "On faders" of a bus makes the faders of every strip that can send
   to that bus set the sends to it; the other strips, the bus itself included, keep their own
   level. The button stays inverted while it is on. A band in the selection colours above the
