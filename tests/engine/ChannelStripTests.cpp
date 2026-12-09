@@ -171,6 +171,26 @@ TEST_CASE("A stereo channel strip uses pan as a balance", "[engine][strip]") {
     }
 }
 
+TEST_CASE("A channel strip gives the levels of a pan position without applying them",
+          "[engine][strip]") {
+    ChannelStrip mono(1, quietestPanCentre);
+    const ChannelStrip stereo(2, quietestPanCentre);
+
+    CHECK(mono.panLevels(0.0f)[0] == near(0.5f));
+    CHECK(mono.panLevels(0.0f)[1] == near(0.5f));
+    CHECK(mono.panLevels(-1.0f)[0] == near(1.0f));
+    CHECK(mono.panLevels(-1.0f)[1] == near(0.0f));
+    CHECK(mono.panLevels(3.0f)[1] == near(1.0f));
+    CHECK(stereo.panLevels(0.0f)[0] == near(1.0f));
+    CHECK(stereo.panLevels(0.0f)[1] == near(1.0f));
+    CHECK(stereo.panLevels(1.0f)[0] == near(0.0f));
+    CHECK(stereo.panLevels(1.0f)[1] == near(1.0f));
+
+    // The strip's own pan stays centred.
+    const auto outputs = levels(mono, {1.0f});
+    CHECK(outputs[1] == near(0.5f));
+}
+
 TEST_CASE("The fader and mute set the level after the fader", "[engine][strip]") {
     ChannelStrip strip(2, loudestPanCentre);
 

@@ -44,6 +44,10 @@ public:
     void setMute(bool mute);
     // From −1 (left) to 1 (right). Values outside are moved to the nearest limit; NaN is centre.
     void setPan(float position);
+    // The levels of the left and right side that a pan position gives along the strip's pan law,
+    // without fader and mute: a mono strip pans, a stereo strip balances. Values are kept as
+    // setPan keeps them. The control thread uses it for connections that pan like the strip.
+    [[nodiscard]] std::array<float, 2> panLevels(float position) const;
 
     // The highest magnitude at the output channel since the last call, then starts again from 0.
     // 0 for a channel the strip doesn't have.

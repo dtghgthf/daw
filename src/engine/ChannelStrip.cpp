@@ -51,9 +51,10 @@ void ChannelStrip::setPan(float position) {
     updateLevels();
 }
 
-void ChannelStrip::updateLevels() {
+std::array<float, 2> ChannelStrip::panLevels(float position) const {
+    const float kept = limitedOrZero(position, -1.0f, 1.0f);
     // The angle runs from 0 (left) to π/2 (right).
-    const double angle = (static_cast<double>(pan) + 1.0) * std::numbers::pi / 4.0;
+    const double angle = (static_cast<double>(kept) + 1.0) * std::numbers::pi / 4.0;
     const auto law = [this](double sideLevel) {
         return static_cast<float>(std::pow(sideLevel, static_cast<double>(panExponent)));
     };
@@ -63,13 +64,17 @@ void ChannelStrip::updateLevels() {
     // A balance keeps the side the pan moves towards at 1 and lowers the other one along the pan
     // law, scaled so that it starts at 1 in the centre.
     if (numInputChannels() == 2) {
-        left = pan <= 0.0f ? 1.0f : left / panCentre;
-        right = pan >= 0.0f ? 1.0f : right / panCentre;
+        left = kept <= 0.0f ? 1.0f : left / panCentre;
+        right = kept >= 0.0f ? 1.0f : right / panCentre;
     }
+    return {left, right};
+}
 
+void ChannelStrip::updateLevels() {
+    const std::array<float, 2> levels = panLevels(pan);
     const float level = muted ? 0.0f : fader;
-    sides[0].setTarget(level * left);
-    sides[1].setTarget(level * right);
+    sides[0].setTarget(level * levels[0]);
+    sides[1].setTarget(level * levels[1]);
 }
 
 ChannelStrip::Meter* ChannelStrip::meter(int outputChannel) {
