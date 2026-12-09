@@ -42,6 +42,15 @@ public:
         return SoloMode::preFader;
     }
 
+    SendTap sendTap(const char* section, const char* name) {
+        const juce::String value = (*content)[section][name].toString();
+        if (value == "post")
+            return SendTap::postFader;
+        if (value != "pre")
+            fail(section, name);
+        return SendTap::preFader;
+    }
+
     [[nodiscard]] const juce::String& invalidPath() const { return firstInvalid; }
 
 private:
@@ -65,16 +74,27 @@ ConfigError loadMixerConfig(const juce::File& file, MixerConfig& config) {
 
     const double loudest = juce::Decibels::gainToDecibels(static_cast<double>(levelLimit));
     MixerReader reader(content);
-    const MixerConfig read{.trackFaderDecibels = reader.number("newTrack", "faderDecibels",
-                                                               quietestMixerDecibels, loudest),
-                           .trackPan = reader.number("newTrack", "pan", -1.0, 1.0),
-                           .trackMuted = reader.flag("newTrack", "muted"),
-                           .masterFaderDecibels = reader.number("master", "faderDecibels",
-                                                                quietestMixerDecibels, loudest),
-                           .soloMode = reader.soloMode("soloBus", "mode"),
-                           .soloLevelDecibels = reader.number("soloBus", "levelDecibels",
-                                                              quietestMixerDecibels, loudest),
-                           .soloBusVisible = reader.flag("soloBus", "visible")};
+    MixerConfig read{.trackFaderDecibels =
+                         reader.number("newTrack", "faderDecibels", quietestMixerDecibels, loudest),
+                     .trackPan = reader.number("newTrack", "pan", -1.0, 1.0),
+                     .trackMuted = reader.flag("newTrack", "muted"),
+                     .busFaderDecibels = config.busFaderDecibels,
+                     .busSendTap = config.busSendTap,
+                     .busFeedsMaster = config.busFeedsMaster,
+                     .masterFaderDecibels =
+                         reader.number("master", "faderDecibels", quietestMixerDecibels, loudest),
+                     .soloMode = reader.soloMode("soloBus", "mode"),
+                     .soloLevelDecibels =
+                         reader.number("soloBus", "levelDecibels", quietestMixerDecibels, loudest),
+                     .soloBusVisible = reader.flag("soloBus", "visible"),
+                     .busesAtRight = config.busesAtRight};
+    if (static_cast<int>(content["version"]) >= 2) {
+        read.busFaderDecibels =
+            reader.number("newBus", "faderDecibels", quietestMixerDecibels, loudest);
+        read.busSendTap = reader.sendTap("newBus", "sendTap");
+        read.busFeedsMaster = reader.flag("newBus", "feedsMaster");
+        read.busesAtRight = reader.flag("buses", "atRight");
+    }
     if (reader.invalidPath().isNotEmpty())
         return {.problem = ConfigProblem::invalidValue, .detail = reader.invalidPath()};
 

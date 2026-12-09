@@ -1,9 +1,17 @@
 {
-    "version": 1,
+    "version": 2,
     "newTrack": {
         "faderDecibels": 0,
         "pan": 0,
         "muted": false
+    },
+    "newBus": {
+        "faderDecibels": 0,
+        "sendTap": "pre",
+        "feedsMaster": false
+    },
+    "buses": {
+        "atRight": false
     },
     "master": {
         "faderDecibels": 0

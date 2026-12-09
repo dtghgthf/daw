@@ -20,8 +20,10 @@ ConfigError loadText(MixerConfig& config, const juce::String& text) {
 
 // A valid file with one value replaced: section.name set to value.
 juce::String fileWith(const juce::String& path, const juce::String& value) {
-    juce::String text = R"({ "version": 1,
+    juce::String text = R"({ "version": 2,
         "newTrack": { "faderDecibels": -6, "pan": -0.5, "muted": true },
+        "newBus": { "faderDecibels": -4, "sendTap": "post", "feedsMaster": true },
+        "buses": { "atRight": true },
         "master": { "faderDecibels": -2 },
         "soloBus": { "mode": "afl", "levelDecibels": -10, "visible": true } })";
     if (path.isEmpty())
@@ -43,6 +45,10 @@ TEST_CASE("A mixer config file sets the start values of a new setup", "[app][mix
     CHECK(config.trackFaderDecibels == Catch::Approx(-6.0));
     CHECK(config.trackPan == Catch::Approx(-0.5));
     CHECK(config.trackMuted);
+    CHECK(config.busFaderDecibels == Catch::Approx(-4.0));
+    CHECK(config.busSendTap == SendTap::postFader);
+    CHECK(config.busFeedsMaster);
+    CHECK(config.busesAtRight);
     CHECK(config.masterFaderDecibels == Catch::Approx(-2.0));
     CHECK(config.soloMode == SoloMode::postFader);
     CHECK(config.soloLevelDecibels == Catch::Approx(-10.0));
@@ -74,6 +80,10 @@ TEST_CASE("An invalid value leaves the mixer config unchanged", "[app][mixer-con
         path = "soloBus.mode";
         value = R"("solo")";
     }
+    SECTION("An unknown send tap") {
+        path = "newBus.sendTap";
+        value = R"("both")";
+    }
     SECTION("Visibility as text") {
         path = "soloBus.visible";
         value = R"("yes")";
@@ -88,6 +98,21 @@ TEST_CASE("An invalid value leaves the mixer config unchanged", "[app][mixer-con
     CHECK(!config.soloBusVisible);
 }
 
+TEST_CASE("A version 1 mixer config file keeps the values of a new bus", "[app][mixer-config]") {
+    MixerConfig config;
+    config.busFaderDecibels = -8.0;
+    config.busSendTap = SendTap::postFader;
+    const ConfigError error = loadText(config, R"({ "version": 1,
+        "newTrack": { "faderDecibels": -6, "pan": -0.5, "muted": true },
+        "master": { "faderDecibels": -2 },
+        "soloBus": { "mode": "afl", "levelDecibels": -10, "visible": true } })");
+
+    CHECK(error.problem == ConfigProblem::none);
+    CHECK(config.trackFaderDecibels == Catch::Approx(-6.0));
+    CHECK(config.busFaderDecibels == Catch::Approx(-8.0));
+    CHECK(config.busSendTap == SendTap::postFader);
+}
+
 TEST_CASE("The shipped mixer config file loads", "[app][mixer-config]") {
     MixerConfig config;
     config.soloBusVisible = true;
@@ -96,6 +121,8 @@ TEST_CASE("The shipped mixer config file loads", "[app][mixer-config]") {
 
     CHECK(error.problem == ConfigProblem::none);
     CHECK(config.trackFaderDecibels == Catch::Approx(0.0));
+    CHECK(config.busSendTap == SendTap::preFader);
+    CHECK(!config.busesAtRight);
     CHECK(config.soloMode == SoloMode::preFader);
     CHECK(!config.soloBusVisible);
 }
